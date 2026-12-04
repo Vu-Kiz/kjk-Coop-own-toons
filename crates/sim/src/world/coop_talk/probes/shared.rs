@@ -30,7 +30,7 @@ const CHEST_AT: [f32; 2] = [-0.8, -1.5];
 impl Run {
     /// Every seat joins the first seat's own conversations it stands near,
     /// and the host shows chosen replies (issues 636 and 637).
-    fn share(&mut self, on: bool) {
+    pub(super) fn share(&mut self, on: bool) {
         let mut state = self.world.script_state().clone();
         state.talk.quiet = match on {
             true => Default::default(),
@@ -50,7 +50,7 @@ impl Run {
     /// The host uses the one who talks, the companion standing at
     /// `BUDDY_AT` and the second companion at `second`: the conversation
     /// it began.
-    fn host_talks(&mut self, second: [f32; 2]) -> Result<Conversation, String> {
+    pub(super) fn host_talks(&mut self, second: [f32; 2]) -> Result<Conversation, String> {
         let (buddy, buddy2) = (self.body(1)?, self.body(2)?);
         self.put(buddy, BUDDY_AT);
         self.put(buddy2, second);
@@ -61,7 +61,7 @@ impl Run {
     }
 
     /// The reply conversation `id` shows, if it shows one.
-    fn chosen(&self, id: u32) -> Option<Chosen> {
+    pub(super) fn chosen(&self, id: u32) -> Option<Chosen> {
         self.conversation(id).and_then(|c| c.chosen)
     }
 

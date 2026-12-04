@@ -55,8 +55,9 @@ const REPLIES: &str = "LB_REPLIES";
 const READING: i32 = 680;
 /// Room between a bar's edge and its words.
 const PAD: i32 = 8;
-/// The room the seats' marks keep at the replies' right.
-const MARKS: i32 = 128;
+/// The room the seats' marks keep at the replies' right: wide enough for a
+/// name with "(picked)" after it, or a name and two rolls.
+const MARKS: i32 = 220;
 const MARKED: [f32; 4] = [0.55, 1.0, 0.55, 1.0];
 /// Centred across; from the top, or down to the bottom.
 const CENTRE_TOP: i32 = align::CENTRE | align::TOP;

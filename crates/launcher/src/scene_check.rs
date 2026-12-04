@@ -3465,6 +3465,10 @@ pub fn probes() -> sim::probe::Checks {
         lock_head: Vec::new(),
         clip_from_ms: 0,
         chosen: None,
+        locks: std::collections::BTreeMap::new(),
+        passed: std::collections::BTreeSet::new(),
+        lock_until_ms: 0,
+        rolls: None,
     });
     snap.entities[0].position = [1.234, 2.344, 0.0];
     th1.step(&snap);

@@ -2096,6 +2096,10 @@ pub const CHEAT_RULES: &[(&str, &str)] = &[
 /// or `false`, true while unset.
 pub const SHOW_REPLIES: &str = "game.show_replies";
 
+/// The key of the host's "Roll for replies" (`game::lobby_host`): `true` or
+/// `false`, true while unset.
+pub const ROLL_REPLIES: &str = "game.roll_replies";
+
 /// The combat page's rows: the saber rules a session played here plays by,
 /// the three duel options, the hilts KOTOR's single- and double-bladed
 /// lightsabers are drawn with, whether characters use Movie Duels'

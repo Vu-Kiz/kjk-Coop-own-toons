@@ -157,7 +157,10 @@ instead of a welcome (`net::session::lobby`, messages 16 to 20).
   replies", and fills the companion places no guest took. The game
   controls those companions. With "Show chosen replies" on (the default),
   the reply a player takes is shown to every player in the conversation
-  before it runs (`DIALOGUE.md`, "The chosen reply").
+  before it runs (`DIALOGUE.md`, "The chosen reply"). With "Roll for
+  replies" on (the default), players lock in the replies that do not
+  advance the story and roll for them (`DIALOGUE.md`, "Rolls for
+  replies").
 - The host chooses who can use cheat console commands on the **Cheats**
   row (`game.cheats`: `off`, `host` [default], or `all`; see `CONSOLE.md`).
   The simulation enforces this rule on every cheat order. Under any rule,

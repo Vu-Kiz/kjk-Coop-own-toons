@@ -60,6 +60,7 @@ impl Told {
             input,
             crate::since::snapshot::REEL_NOTES,
             crate::since::snapshot::FEAT_COOP_SHARED_TALK,
+            crate::since::snapshot::COOP_REPLY_ROLLS,
         )?;
         if input.since(crate::since::snapshot::PERAGUS_TELOS_2026_12_04) {
             told.picked = decode_picked(input)?;
@@ -68,12 +69,14 @@ impl Told {
     }
 
     /// As bytes carry it whose format gained `Conversation::clip_from_ms`
-    /// at `clip` and `Conversation::chosen` at `chosen` (a snapshot's, or a
-    /// save's scripts' state).
+    /// at `clip`, `Conversation::chosen` at `chosen`, and the lock-ins and
+    /// rolls (`Conversation::locks`, `Conversation::rolls`) at `rolled` (a
+    /// snapshot's, or a save's scripts' state).
     pub(crate) fn decode_since(
         input: &mut Reader,
         clip: crate::wire::Since,
         chosen: crate::wire::Since,
+        rolled: crate::wire::Since,
     ) -> Result<Told, DecodeError> {
         let mut told = Told::default();
         for _ in 0..input.u32()? {
@@ -145,6 +148,12 @@ impl Told {
             } else {
                 None
             };
+            // Older bytes: nothing locked in, no one passed, no rolls shown.
+            let (locks, passed, lock_until_ms, rolls) = if input.since(rolled) {
+                decode_rolls(input, replies.len())?
+            } else {
+                (BTreeMap::new(), BTreeSet::new(), 0, None)
+            };
             told.conversations.push(Conversation {
                 id,
                 dialog,
@@ -181,6 +190,10 @@ impl Told {
                 lock_head,
                 clip_from_ms,
                 chosen,
+                locks,
+                passed,
+                lock_until_ms,
+                rolls,
             });
         }
         for _ in 0..input.u32()? {
@@ -205,6 +218,102 @@ impl Told {
         }
         Ok(told)
     }
+}
+
+/// What a conversation has locked in, passed and rolled
+/// (`Conversation::locks`, `passed`, `lock_until_ms`, `rolls`), as
+/// `encode_rolls` writes it.
+type Rolled = (BTreeMap<u8, u8>, BTreeSet<u8>, u64, Option<Rolls>);
+
+/// Reads what `encode_rolls` writes. `offered` is how many replies are
+/// offered: a lock-in or a roll must name one of them. Lock-ins and passes
+/// come one per seat, in seat order, as marks do.
+fn decode_rolls(input: &mut Reader, offered: usize) -> Result<Rolled, DecodeError> {
+    let mut locks = BTreeMap::new();
+    for _ in 0..input.u8()? {
+        let at = input.at();
+        let (seat, nth) = (input.u8()?, input.u8()?);
+        let ordered = locks.last_key_value().is_none_or(|(last, _)| *last < seat);
+        if !ordered || seat >= crate::MAX_SEATS || usize::from(nth) >= offered {
+            return Err(input.invalid("locked reply", at));
+        }
+        locks.insert(seat, nth);
+    }
+    let mut passed = BTreeSet::new();
+    for _ in 0..input.u8()? {
+        let at = input.at();
+        let seat = input.u8()?;
+        let ordered = passed.last().is_none_or(|last| *last < seat);
+        if !ordered || seat >= crate::MAX_SEATS || locks.contains_key(&seat) {
+            return Err(input.invalid("passed seat", at));
+        }
+        passed.insert(seat);
+    }
+    let lock_until_ms = input.u64()?;
+    if input.u8()? == 0 {
+        return Ok((locks, passed, lock_until_ms, None));
+    }
+    let mut rounds = Vec::new();
+    for _ in 0..input.u8()? {
+        let mut round = Vec::new();
+        for _ in 0..input.u8()? {
+            let at = input.at();
+            let roll = Roll {
+                seat: input.u8()?,
+                nth: input.u8()?,
+                roll: input.u16()?,
+            };
+            if roll.seat >= crate::MAX_SEATS || usize::from(roll.nth) >= offered {
+                return Err(input.invalid("roll", at));
+            }
+            round.push(roll);
+        }
+        rounds.push(round);
+    }
+    let at = input.at();
+    let rolls = Rolls {
+        rounds,
+        nth: input.u8()?,
+        by: ObjectId(input.u32()?),
+        from_ms: input.u64()?,
+        until_ms: input.u64()?,
+    };
+    if usize::from(rolls.nth) >= offered {
+        return Err(input.invalid("rolled reply", at));
+    }
+    Ok((locks, passed, lock_until_ms, Some(rolls)))
+}
+
+/// Writes what `decode_rolls` reads.
+fn encode_rolls(out: &mut Writer, c: &Conversation) {
+    out.u8(c.locks.len() as u8);
+    for (seat, nth) in &c.locks {
+        out.u8(*seat);
+        out.u8(*nth);
+    }
+    out.u8(c.passed.len() as u8);
+    for seat in &c.passed {
+        out.u8(*seat);
+    }
+    out.u64(c.lock_until_ms);
+    let Some(rolls) = &c.rolls else {
+        out.u8(0);
+        return;
+    };
+    out.u8(1);
+    out.u8(rolls.rounds.len() as u8);
+    for round in &rolls.rounds {
+        out.u8(round.len() as u8);
+        for roll in round {
+            out.u8(roll.seat);
+            out.u8(roll.nth);
+            out.u16(roll.roll);
+        }
+    }
+    out.u8(rolls.nth);
+    out.u32(rolls.by.0);
+    out.u64(rolls.from_ms);
+    out.u64(rolls.until_ms);
 }
 
 /// A list of bodies as `encode_told` writes it.
@@ -285,6 +394,7 @@ pub(super) fn encode_told(
                 out.u64(shown.until_ms);
             }
         }
+        encode_rolls(out, c);
     }
     out.u32(barks.len() as u32);
     for bark in barks {

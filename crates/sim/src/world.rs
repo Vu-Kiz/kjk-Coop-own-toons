@@ -1102,6 +1102,15 @@ impl SimWorld {
         scripts.state.talk.hide_replies = !on;
     }
 
+    /// Whether players in co-op lock in replies that do not advance the
+    /// story and roll for them (the host's lobby setting "Roll for
+    /// replies"). Off, the first player to answer takes the reply. A module
+    /// change and a save keep the choice.
+    pub fn set_roll_replies(&mut self, on: bool) {
+        let scripts = &mut self.world.resource_mut::<scripts::Scripts>();
+        scripts.state.talk.no_rolls = !on;
+    }
+
     /// Whether targeted blocks apply. They apply only under the Advanced
     /// rules when the session chose them, and never under Jedi Academy's.
     pub fn targeted(&self) -> bool {

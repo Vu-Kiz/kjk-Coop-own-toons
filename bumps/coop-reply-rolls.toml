@@ -1,0 +1,9 @@
+sim = "in co-op, players lock in replies and roll for them (`Conversation::locks`, `Conversation::rolls`)"
+
+[formats]
+snapshot = "a conversation carries the replies locked in, when the lock-in time ends, and the rolls shown (`Conversation::locks`, `lock_until_ms`, `rolls`)."
+save = "the scripts' state keeps whether the host turned rolls for replies off (`Talk::no_rolls`), and each conversation its lock-ins and rolls."
+
+[migrations]
+snapshot = "old saves read no lock-ins, no lock-in time and no rolls: no save is made while players roll."
+save = "old saves read `no_rolls = false`: rolls for replies are on, the lobby's default."

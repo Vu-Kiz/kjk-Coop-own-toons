@@ -935,6 +935,29 @@ kjk play --stage end_m01ab --arrive end_explode04 --skill computer=8 \
     as before. The host turns it off with the lobby's "Show chosen
     replies" (`Talk::hide_replies`, `SimWorld::set_show_replies`; on by
     default, fixed for a session, as the saber rules are).
+  - **Rolls for replies** (`script::dialogue::rolls`): while more than one
+    player is in a conversation and the host left "Roll for replies" on
+    (`Talk::no_rolls`, `SimWorld::set_roll_replies`), a player who takes a
+    reply that does not advance the story locks it in
+    (`Conversation::locks`, `Line::Locked`) instead of taking it. A player
+    who does not mind which reply is taken chooses "I don't mind"
+    (`Pick::Pass`, `Conversation::passed`): they count as answered and do
+    not roll, and may still pick a reply after. The lock-in time
+    (`dialogue.coop.lock_in_ms`) starts as the replies appear
+    (`Conversation::lock_until_ms`, 0 where no roll is made). Once every
+    player in it has locked in or passed, or that time is over, the
+    players who locked in roll a die of `dialogue.coop.roll_die` sides on
+    the authority's stream. One reply locked in by all is taken with no
+    roll. Players tied for the highest roll roll again, until one is
+    highest or the tied all locked in one reply (`Rolls::rounds`). The
+    rolls are shown for `dialogue.coop.rolls_shown_ms` (`Line::Rolled`),
+    any player skipping them as a chosen reply; then the winner's reply is
+    taken as the winner's own (`Step::choose`, shown as above). Every
+    player passing waits for a pick. Story replies, and a player alone,
+    are as before. The screen names each lock-in "(picked)", shows the
+    rolls beside the replies, the result ("A won with 88. B lost with
+    23.") under them and under the winner's reply, and keeps the result in
+    the messages page's dialog log.
   - **Markers**: any seat points (`Pick::Point`, the reply its screen
     highlights): `Conversation::marks` (seat → reply place), shown to
     everyone in it beside the reply with that seat's character's name;

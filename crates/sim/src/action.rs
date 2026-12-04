@@ -1104,6 +1104,7 @@ impl Action {
                     crate::script::dialogue::Pick::Skip => (1u8, 0),
                     crate::script::dialogue::Pick::Point(n) => (2u8, *n),
                     crate::script::dialogue::Pick::Leave => (3u8, 0),
+                    crate::script::dialogue::Pick::Pass => (4u8, 0),
                 };
                 out.u8(kind);
                 out.u8(nth);
@@ -1417,6 +1418,7 @@ impl Action {
                     1 => Action::DialogPick(crate::script::dialogue::Pick::Skip),
                     2 => Action::DialogPick(crate::script::dialogue::Pick::Point(nth)),
                     3 => Action::DialogPick(crate::script::dialogue::Pick::Leave),
+                    4 => Action::DialogPick(crate::script::dialogue::Pick::Pass),
                     _ => return Err(input.invalid("dialog pick", at)),
                 }
             }

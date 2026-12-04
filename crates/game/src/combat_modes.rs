@@ -1807,6 +1807,10 @@ pub fn client_mode_reset_probes() -> sim::probe::Checks {
                     lock_head: Vec::new(),
                     clip_from_ms: 0,
                     chosen: None,
+                    locks: BTreeMap::new(),
+                    passed: std::collections::BTreeSet::new(),
+                    lock_until_ms: 0,
+                    rolls: None,
                 });
             pend_app.world_mut().resource_mut::<PresentedSnapshot>().0 =
                 sim::Presented::shared(Arc::new(conv_snap));

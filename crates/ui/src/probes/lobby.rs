@@ -55,6 +55,7 @@ fn sample(own_slot: usize) -> ViewModel {
             saber_rules: "ja".into(),
             collision: "limited".into(),
             show_replies: true,
+            roll_replies: true,
             cheats: "host".into(),
             hero: Some(LobbyHeroView {
                 name: b"Dax".to_vec(),
@@ -218,7 +219,7 @@ fn presses() -> Check {
     let host = sample(0);
     let guest = sample(2);
     let greyed = |vm: &ViewModel, tag| state(&mut Lobby::default(), vm, None, tag).look.greyed;
-    let cases: [(&str, &ViewModel, &str, Vec<Intent>); 17] = [
+    let cases: [(&str, &ViewModel, &str, Vec<Intent>); 19] = [
         (
             "host saber",
             &host,
@@ -238,6 +239,12 @@ fn presses() -> Check {
             lobby(LobbyIntent::ShowReplies(false)),
         ),
         (
+            "host rolls",
+            &host,
+            "BTN_ROLLS",
+            lobby(LobbyIntent::RollReplies(false)),
+        ),
+        (
             "host cheats",
             &host,
             "BTN_CHEATS",
@@ -247,6 +254,7 @@ fn presses() -> Check {
         ("guest cheats", &guest, "BTN_CHEATS", Vec::new()),
         ("guest collision", &guest, "BTN_COLLISION", Vec::new()),
         ("guest replies", &guest, "BTN_REPLIES", Vec::new()),
+        ("guest rolls", &guest, "BTN_ROLLS", Vec::new()),
         ("host taken away", &host, "BTN_NPC4", Vec::new()),
         ("guest taken away", &guest, "BTN_NPC4", Vec::new()),
         (
@@ -287,6 +295,7 @@ fn presses() -> Check {
         greyed(&guest, "BTN_SABER"),
         greyed(&guest, "BTN_COLLISION"),
         greyed(&guest, "BTN_REPLIES"),
+        greyed(&guest, "BTN_ROLLS"),
         greyed(&guest, "BTN_CHEATS"),
         greyed(&host, "BTN_SABER"),
     ];
@@ -298,7 +307,8 @@ fn presses() -> Check {
         !state(&mut Lobby::default(), &guest, None, "LBL_CHAR3").hidden,
         state(&mut Lobby::default(), &guest, None, "LBL_NA3").hidden,
     ];
-    let ok = wrong.is_empty() && greys == [true, true, true, true, false] && away == [true; 4];
+    let ok =
+        wrong.is_empty() && greys == [true, true, true, true, true, false] && away == [true; 4];
     check(
         "lobby_presses",
         if ok {
@@ -572,6 +582,7 @@ fn built() -> Check {
         "BTN_SABER",
         "BTN_COLLISION",
         "BTN_REPLIES",
+        "BTN_ROLLS",
         "LBL_DESC",
         "LBL_SLOT2",
         "LBL_CNAME11",

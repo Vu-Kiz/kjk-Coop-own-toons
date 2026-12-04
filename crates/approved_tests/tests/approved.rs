@@ -6365,6 +6365,9 @@ fn guests_drive_companions() {
 /// near the main character's player joining its conversations, and the
 /// reply a player takes shown to the others before it runs; issues 636 and
 /// 637) await approval.
+/// The nine checks of rolls for replies (`rolls_*`: players locking in
+/// replies that do not advance the story and rolling for them, the highest
+/// roll's reply taken) await approval.
 #[test]
 fn dialogue_coop() {
     probed("coop talk", &sim::coop_talk::probes(), 167);

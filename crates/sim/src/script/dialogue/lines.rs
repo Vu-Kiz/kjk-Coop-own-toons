@@ -119,6 +119,7 @@ impl Step<'_> {
                 (c.entry, c.speaker) = (entry, speaker);
                 c.replies.clear();
                 c.marks.clear();
+                c.clear_locks();
             }
             return;
         }
@@ -229,6 +230,7 @@ impl Step<'_> {
             c.until_ms = now + length;
             c.auto = false;
             c.marks.clear();
+            c.clear_locks();
             c.camera = 0;
             c.waits_for = ObjectId::INVALID;
             c.locked |= story_line(library, dlg, entry);
