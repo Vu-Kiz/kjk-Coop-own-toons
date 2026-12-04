@@ -166,6 +166,12 @@ impl Step<'_> {
             }
             let player = self.player(&self.state.talk.conversations[at]);
             self.face_pair(at, player, spoke);
+            // Where the players roll for these replies, the lock-in time
+            // starts as they appear (`rolls`).
+            if self.rolls_apply(at) {
+                let until_ms = self.view.now_ms + self.book.dialogue.coop.lock_in_ms;
+                self.state.talk.conversations[at].lock_until_ms = until_ms;
+            }
         }
     }
 
@@ -203,8 +209,14 @@ impl Step<'_> {
         let Some(&reply) = c.replies.get(usize::from(nth)) else {
             return;
         };
-        // A reply shown before it runs takes no mark (issue 637).
-        if c.auto || c.chosen.is_some() || c.marks.insert(seat, nth) == Some(nth) {
+        // A reply shown before it runs takes no mark (issue 637), nor do
+        // rolls shown. A seat that locked in a reply keeps its marker on it,
+        // and one that passed points at nothing.
+        let fixed = c.chosen.is_some()
+            || c.rolls.is_some()
+            || c.locks.contains_key(&seat)
+            || c.passed.contains(&seat);
+        if c.auto || fixed || c.marks.insert(seat, nth) == Some(nth) {
             return;
         }
         let line = Line::Marked {

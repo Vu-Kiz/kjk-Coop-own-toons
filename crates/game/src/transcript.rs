@@ -105,6 +105,42 @@ pub fn transcript(
             at(*ms),
             node(dialog, false, *reply)
         )],
+        Line::Locked {
+            ms,
+            dialog,
+            seat,
+            reply,
+            ..
+        } => vec![format!(
+            "{}   seat {seat} locks in {:?}  (R{reply})",
+            at(*ms),
+            node(dialog, false, *reply)
+        )],
+        Line::Passed { ms, seat, .. } => {
+            vec![format!("{}   seat {seat} does not mind", at(*ms))]
+        }
+        Line::Rolled {
+            ms,
+            dialog,
+            rounds,
+            reply,
+            ..
+        } => {
+            let rounds: Vec<String> = (rounds.iter())
+                .map(|round| {
+                    (round.iter())
+                        .map(|roll| format!("seat {} {}", roll.seat, roll.roll))
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                })
+                .collect();
+            vec![format!(
+                "{}   rolls: {}; the highest takes {:?}  (R{reply})",
+                at(*ms),
+                rounds.join("; tied, again: "),
+                node(dialog, false, *reply)
+            )]
+        }
         Line::Shown {
             ms,
             dialog,

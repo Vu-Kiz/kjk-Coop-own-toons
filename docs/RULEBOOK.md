@@ -4,7 +4,7 @@
 
 Every number the game's own rules use, and what it does. The game reads these very values: change one in `data/rules/`, build, and the game plays by it. The numbers a game's data holds (a weapon's dice, a power's cost, a feat's row) are the game install's own; `kjk rules` lists them as the game reads them, beside these.
 
-Edition `f15d1d4b7bdd21b1`.
+Edition `b56485a821fbbe53`.
 
 ## Contents
 
@@ -12529,6 +12529,24 @@ A line spoken by another player's character waits up to 10 seconds for that play
 When more than one player is in a conversation, the reply a player takes is shown to every player in it before it runs. It stays on screen as long as a line with no voice would, and at most 4 seconds. Any player in the conversation can skip it once it has been on screen for the skip delay.
 
 <sub>Source: ours. Code: `sim::script::dialogue::answers`.</sub>
+
+<a id="dialogue-coop-lock-in-ms"></a>**Locking In Replies** = **30 seconds** (`30000 ms`) · `dialogue.coop.lock_in_ms`
+
+When the host has turned on rolls for replies and more than one player is in a conversation, a player who answers a reply that does not advance the story locks it in instead of taking it at once. The players roll once every player in the conversation has locked in, or 30 seconds after the replies appear. If no player has locked in by then, the first player to lock in takes their reply.
+
+<sub>Source: ours. Code: `sim::script::dialogue::rolls`.</sub>
+
+<a id="dialogue-coop-roll-die"></a>**Reply Roll** = **100** · `dialogue.coop.roll_die`
+
+Each player who locked in a reply rolls a number from 1 to 100. The highest roll's reply is taken. If every player locked in the same reply, it is taken with no roll. If two or more players share the highest roll, those players roll again.
+
+<sub>Source: ours. Code: `sim::script::dialogue::rolls`.</sub>
+
+<a id="dialogue-coop-rolls-shown-ms"></a>**Rolls Shown** = **3 seconds** (`3000 ms`) · `dialogue.coop.rolls_shown_ms`
+
+The rolls for a reply stay on screen for 3 seconds before the winning reply is taken.
+
+<sub>Source: ours. Code: `sim::script::dialogue::rolls`.</sub>
 
 <a id="dialogue-coop-story-depth"></a>**Story Replies** = **4** · `dialogue.coop.story_depth`
 

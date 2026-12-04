@@ -33,6 +33,7 @@ pub(crate) mod fixes;
 mod interrupts;
 mod lines;
 mod pass;
+mod rolls;
 mod start;
 pub(super) use pass::*;
 
@@ -96,6 +97,9 @@ pub enum Pick {
     /// Leave the conversation while it is unlocked (R6): its listener ends
     /// it cut short, one joined steps out.
     Leave,
+    /// Where players roll for replies (`rolls`), the player does not mind
+    /// which reply is taken: they count as answered and do not roll.
+    Pass,
 }
 
 /// A seat's new answer byte this step (`View::picks`): what it asks, and
@@ -224,6 +228,54 @@ pub struct Conversation {
     /// The reply a player took, shown to the other players before it runs
     /// (`Step::choose`), if one is shown now.
     pub chosen: Option<Chosen>,
+    /// The replies locked in for the roll, by seat: the reply's place among
+    /// those offered, from 0 (`rolls`). A seat that locked in keeps its
+    /// reply until the roll. Cleared when the line changes. At most
+    /// `MAX_SEATS` entries.
+    pub locks: BTreeMap<u8, u8>,
+    /// The seats that do not mind which reply is taken (`Pick::Pass`): they
+    /// count as answered for the roll and do not roll. Cleared when the
+    /// line changes.
+    pub passed: BTreeSet<u8>,
+    /// When the players stop waiting for each other to lock in (sim ms):
+    /// the replies' appearance plus the lock-in time. 0 while no replies
+    /// are offered, or where no roll is made for them (one player, or the
+    /// host turned rolls off), which tells the players' screens whether to
+    /// offer "I don't mind".
+    pub lock_until_ms: u64,
+    /// The rolls shown before the winning reply is taken (`rolls`), if
+    /// they are shown now.
+    pub rolls: Option<Rolls>,
+}
+
+/// The players' rolls for a reply (`Conversation::rolls`). While they are
+/// shown, no reply is pointed at, locked in or taken. When `until_ms`
+/// comes, or a player skips them, the winning reply is taken as if its
+/// player had taken it (`Step::choose`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Rolls {
+    /// Each round of rolls in order. The first holds every player who
+    /// locked in. Each later one holds only those who tied for the highest
+    /// roll in the round before.
+    pub rounds: Vec<Vec<Roll>>,
+    /// The winning reply's place among those offered, from 0, and the body
+    /// of the player who rolled highest.
+    pub nth: u8,
+    pub by: ObjectId,
+    /// When the rolls were made, and when the winning reply is taken
+    /// (sim ms).
+    pub from_ms: u64,
+    pub until_ms: u64,
+}
+
+/// One player's roll in one round (`Rolls::rounds`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Roll {
+    pub seat: u8,
+    /// The reply the seat locked in, its place from 0.
+    pub nth: u8,
+    /// The number rolled, from 1 to the die's size.
+    pub roll: u16,
 }
 
 /// A reply taken and shown before it runs (`Conversation::chosen`). While
@@ -455,6 +507,9 @@ pub struct Talk {
     /// The host turned "Show chosen replies" off: a reply taken runs at
     /// once, as it does for one player alone (`Step::choose`).
     pub hide_replies: bool,
+    /// The host turned "Roll for replies" off: the first player to answer
+    /// a reply takes it, in seat order (`Step::rolls_apply`).
+    pub no_rolls: bool,
     /// The player of the conversation whose script runs now
     /// (`GetPCSpeaker`; not saved: within a step).
     pub(super) running: Option<ObjectId>,
@@ -526,6 +581,26 @@ pub enum Line {
         dialog: String,
         reply: u32,
         by: ObjectId,
+    },
+    /// A seat locked in a reply for the roll (`Conversation::locks`).
+    Locked {
+        ms: u64,
+        id: u32,
+        dialog: String,
+        seat: u8,
+        reply: u32,
+    },
+    /// A seat does not mind which reply the roll takes
+    /// (`Conversation::passed`).
+    Passed { ms: u64, id: u32, seat: u8 },
+    /// The players rolled for a reply (`Conversation::rolls`): every round,
+    /// and the reply the highest roll takes.
+    Rolled {
+        ms: u64,
+        id: u32,
+        dialog: String,
+        rounds: Vec<Vec<Roll>>,
+        reply: u32,
     },
     /// A seat pointed at a reply (I30 P6): shown to everyone, never taken.
     Marked {
@@ -615,6 +690,10 @@ impl Default for Conversation {
             lock_head: Vec::new(),
             clip_from_ms: 0,
             chosen: None,
+            locks: BTreeMap::new(),
+            passed: BTreeSet::new(),
+            lock_until_ms: 0,
+            rolls: None,
         }
     }
 }
@@ -843,7 +922,18 @@ impl Conversation {
         }
         if let Some(seat) = seat {
             self.marks.remove(&seat);
+            self.locks.remove(&seat);
+            self.passed.remove(&seat);
         }
+    }
+
+    /// The line changes: no reply is locked in, no player passed, and the
+    /// lock-in time is over until the next replies are offered
+    /// (`Step::played`).
+    pub(super) fn clear_locks(&mut self) {
+        self.locks.clear();
+        self.passed.clear();
+        self.lock_until_ms = 0;
     }
 }
 
@@ -978,6 +1068,7 @@ impl Talk {
             out.u8(*seat);
         }
         out.u8(u8::from(self.hide_replies));
+        out.u8(u8::from(self.no_rolls));
     }
 
     pub(super) fn decode(input: &mut Reader) -> Result<Talk, DecodeError> {
@@ -985,6 +1076,7 @@ impl Talk {
             input,
             crate::since::save::REEL_NOTES,
             crate::since::save::FEAT_COOP_SHARED_TALK,
+            crate::since::save::COOP_REPLY_ROLLS,
         )?;
         let mut talk = Talk {
             conversations: told.conversations,
@@ -1023,6 +1115,10 @@ impl Talk {
             }
             talk.hide_replies = input.u8()? != 0;
         }
+        // Older saves: rolls on, the lobby's default.
+        if input.since(crate::since::save::COOP_REPLY_ROLLS) {
+            talk.no_rolls = input.u8()? != 0;
+        }
         Ok(talk)
     }
 }
@@ -1031,12 +1127,13 @@ impl Talk {
 /// asks, the high two a count of answers made. Of the six, 1 to `PLACES`
 /// take the reply at that place among those offered from 1 (a place past
 /// the last is the last), the next `PLACES` point at the reply at their
-/// place less `PLACES`, `LEAVE` leaves the conversation and `SKIP` skips
-/// the line. A client holds it until its next answer; the authority
-/// answers when the count moves, so a repeated or late command answers
-/// once.
+/// place less `PLACES`, `PASS` does not mind which reply the roll takes,
+/// `LEAVE` leaves the conversation and `SKIP` skips the line. A client
+/// holds it until its next answer; the authority answers when the count
+/// moves, so a repeated or late command answers once.
 pub const SKIP: u8 = 63;
 pub const LEAVE: u8 = 62;
+pub const PASS: u8 = 61;
 /// The places a reply is taken or pointed at.
 const PLACES: u8 = 30;
 const COUNT: u8 = 6;
@@ -1049,6 +1146,7 @@ pub fn answer(last: u8, pick: Pick) -> u8 {
         Pick::Point(nth) => PLACES + nth.min(PLACES - 1) + 1,
         Pick::Leave => LEAVE,
         Pick::Skip => SKIP,
+        Pick::Pass => PASS,
     };
     count << COUNT | choice
 }
@@ -1059,6 +1157,7 @@ pub fn pick_of(answer: u8) -> Option<Pick> {
         0 => None,
         SKIP => Some(Pick::Skip),
         LEAVE => Some(Pick::Leave),
+        PASS => Some(Pick::Pass),
         n @ 1..=PLACES => Some(Pick::Reply(n - 1)),
         n if n <= 2 * PLACES => Some(Pick::Point(n - PLACES - 1)),
         _ => None,
@@ -1504,7 +1603,9 @@ impl Step<'_> {
     pub(super) fn end(&mut self, id: u32, aborted: bool) {
         // A reply shown before it runs was chosen already: cut short, it
         // runs at once, and the cut goes on with what it left (issue 637).
+        // So are rolls shown: the winner's reply is taken, then runs.
         if aborted {
+            self.run_rolls(id);
             self.run_chosen(id);
         }
         let Some(at) = self.state.talk.index(id) else {

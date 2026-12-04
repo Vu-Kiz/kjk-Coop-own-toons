@@ -1017,7 +1017,7 @@ const V0_24_0_EFFECTS: [(&str, &str); 5] = [
     ("display.rt_reflections", "true"),
 ];
 
-const DEFAULTS: [(&str, &str); 64] = [
+const DEFAULTS: [(&str, &str); 65] = [
     ("mouse.sensitivity", "0.50"),
     ("pad.sensitivity", "0.50"),
     ("pad.invert", "false"),
@@ -1083,6 +1083,7 @@ const DEFAULTS: [(&str, &str); 64] = [
     (DUEL_SLOW_MOTION, "true"),
     (ui::screens::options::JOIN_TALKS, "true"),
     (ui::screens::options::SHOW_REPLIES, "true"),
+    (ui::screens::options::ROLL_REPLIES, "true"),
     (HILT_SINGLE, ""),
     (HILT_DOUBLE, ""),
 ];

@@ -955,6 +955,9 @@ struct Authority {
     /// world a save makes in play is set to it again, so it stays the same
     /// for the whole session.
     show_replies: Option<bool>,
+    /// Whether players roll for replies (the host's lobby setting "Roll
+    /// for replies"), kept as `show_replies` is.
+    roll_replies: Option<bool>,
     slowed: Slowed,
     view_clock: ViewClock,
 }
@@ -1255,12 +1258,18 @@ pub fn install(app: &mut World, setup: SimSetup) -> Result<(), String> {
         // A live world shows chosen replies as the host's settings choose; a
         // replay keeps its recording's. A headless live world has no
         // settings and keeps what it has.
-        let show_replies = app
+        let live_settings = app
             .get_resource::<crate::settings::Settings>()
-            .filter(|_| recording.is_none())
-            .map(|settings| settings.on(ui::screens::options::SHOW_REPLIES));
+            .filter(|_| recording.is_none());
+        let show_replies =
+            live_settings.map(|settings| settings.on(ui::screens::options::SHOW_REPLIES));
+        let roll_replies =
+            live_settings.map(|settings| settings.on(ui::screens::options::ROLL_REPLIES));
         if let Some(on) = show_replies {
             world.set_show_replies(on);
+        }
+        if let Some(on) = roll_replies {
+            world.set_roll_replies(on);
         }
         let last = world.snapshot();
         let source = match recording {
@@ -1368,6 +1377,7 @@ pub fn install(app: &mut World, setup: SimSetup) -> Result<(), String> {
             rules,
             damage_taken,
             show_replies,
+            roll_replies,
             slowed: Slowed::default(),
             view_clock,
         });
@@ -3036,6 +3046,9 @@ fn advance(
                     }
                     if let Some(on) = authority.show_replies.filter(|_| live) {
                         world.set_show_replies(on);
+                    }
+                    if let Some(on) = authority.roll_replies.filter(|_| live) {
+                        world.set_roll_replies(on);
                     }
                     if let Some((rules, targeted)) = authority.rules {
                         world.set_saber_rules(rules);

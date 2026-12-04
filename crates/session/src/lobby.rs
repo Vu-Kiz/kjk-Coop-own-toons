@@ -101,6 +101,11 @@ pub struct Lobby {
     /// conversation before it runs ("Show chosen replies", on in a new
     /// lobby).
     pub show_replies: bool,
+    /// Whether players in a conversation lock in replies that do not
+    /// advance the story and roll for them, the highest roll's reply taken
+    /// ("Roll for replies", on in a new lobby). Off, the first player to
+    /// answer takes the reply.
+    pub roll_replies: bool,
     /// Who may use the console's commands that change the game (the
     /// Cheats row, Host only in a new lobby).
     pub cheats: sim::cheats::Rule,
@@ -117,6 +122,7 @@ impl Lobby {
             saber_rules,
             collision,
             show_replies: true,
+            roll_replies: true,
             cheats: sim::cheats::Rule::Host,
             companions: Vec::new(),
             with_party: Vec::new(),

@@ -405,6 +405,7 @@ pub fn lobby_of(chosen: &Chosen) -> Lobby {
         .to_string();
     let mut lobby = Lobby::new(host_name(), saber_rules, settings.collision());
     lobby.show_replies = settings.on(ui::screens::options::SHOW_REPLIES);
+    lobby.roll_replies = settings.on(ui::screens::options::ROLL_REPLIES);
     lobby.cheats = crate::console_view::coop_rule(Some(&settings));
     lobby.reset(
         chosen.summary.clone(),
@@ -679,6 +680,7 @@ pub fn view(lobby: &Lobby, own_slot: usize) -> LobbyView {
         saber_rules: lobby.saber_rules.clone(),
         collision: collision_key(lobby.collision),
         show_replies: lobby.show_replies,
+        roll_replies: lobby.roll_replies,
         cheats: crate::console_view::rule_key(lobby.cheats).to_string(),
         hero,
         companions,
@@ -712,6 +714,13 @@ fn apply(host: &mut LobbyHost, intent: &LobbyIntent, intents: &mut Vec<Intent>) 
             host.lobby.show_replies = *on;
             intents.push(Intent::Setting(
                 ui::screens::options::SHOW_REPLIES.into(),
+                on.to_string(),
+            ));
+        }
+        LobbyIntent::RollReplies(on) => {
+            host.lobby.roll_replies = *on;
+            intents.push(Intent::Setting(
+                ui::screens::options::ROLL_REPLIES.into(),
                 on.to_string(),
             ));
         }

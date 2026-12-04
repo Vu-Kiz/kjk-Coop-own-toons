@@ -104,9 +104,15 @@ const ROW_TOP: i32 = 372;
 const ROW_PORTRAIT: i32 = 38;
 /// The host's settings' rows, in the Game panel under the save, from the
 /// top: the first's top and the pitch between them.
-const SETTINGS: [&str; 4] = ["BTN_SABER", "BTN_COLLISION", "BTN_REPLIES", "BTN_CHEATS"];
+const SETTINGS: [&str; 5] = [
+    "BTN_SABER",
+    "BTN_COLLISION",
+    "BTN_REPLIES",
+    "BTN_ROLLS",
+    "BTN_CHEATS",
+];
 const SETTINGS_TOP: i32 = 236;
-const SETTINGS_PITCH: i32 = 25;
+const SETTINGS_PITCH: i32 = 23;
 /// The bottom row's buttons: tag, left, width.
 const BUTTONS: [(&str, i32, i32); 4] = [
     ("BTN_BACK", 75, 120),
@@ -361,12 +367,13 @@ impl Lobby {
             return ControlState::default();
         };
         let words = match focus {
-            "BTN_SABER" | "BTN_COLLISION" | "BTN_REPLIES" | "BTN_CHEATS" if !lobby.host => {
+            tag if SETTINGS.contains(&tag) && !lobby.host => {
                 strings::LOBBY_SETTINGS_GUEST.to_string()
             }
             "BTN_SABER" => super::key_mapping::with_bindings(strings::SABER_RULES_HELP, vm),
             "BTN_COLLISION" => strings::COLLISION_HELP.to_string(),
             "BTN_REPLIES" => strings::SHOW_REPLIES_HELP.to_string(),
+            "BTN_ROLLS" => strings::ROLL_REPLIES_HELP.to_string(),
             "BTN_CHEATS" => strings::CHEATS_HELP.to_string(),
             tag => match index(tag, "BTN_NPC").and_then(|at| entry(lobby, at)) {
                 Some(entry) => Lobby::told_of(lobby, entry),
@@ -543,7 +550,7 @@ impl Screen for Lobby {
             (
                 "LBL_NPC_NAME",
                 "LBL_ADDRESS".into(),
-                [418, 336, 296, 16],
+                [418, 354, 296, 16],
                 small,
             ),
             ("LBL_NPC_NAME", "LBL_DESC".into(), [86, 456, 628, 42], small),
@@ -638,6 +645,14 @@ impl Screen for Lobby {
                 }
                 .to_string(),
             ),
+            "BTN_ROLLS" => Lobby::setting(
+                lobby,
+                match lobby.roll_replies {
+                    true => strings::ROLL_REPLIES_ON,
+                    false => strings::ROLL_REPLIES_OFF,
+                }
+                .to_string(),
+            ),
             "BTN_CHEATS" => Lobby::setting(
                 lobby,
                 format!(
@@ -680,6 +695,7 @@ impl Screen for Lobby {
             "BTN_COLLISION" if host => next(super::options::COLLISIONS, &lobby.collision)
                 .map(|mode| LobbyIntent::Collision(mode.into())),
             "BTN_REPLIES" if host => Some(LobbyIntent::ShowReplies(!lobby.show_replies)),
+            "BTN_ROLLS" if host => Some(LobbyIntent::RollReplies(!lobby.roll_replies)),
             "BTN_CHEATS" if host => next(super::options::CHEAT_RULES, &lobby.cheats)
                 .map(|rule| LobbyIntent::Cheats(rule.into())),
             tag => (index(tag, "BTN_NPC").and_then(|at| entry(lobby, at)))

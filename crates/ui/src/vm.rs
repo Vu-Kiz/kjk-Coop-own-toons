@@ -1147,6 +1147,9 @@ pub struct LobbyView {
     /// Whether a reply a player takes is shown to the other players in a
     /// conversation before it runs ("Show chosen replies").
     pub show_replies: bool,
+    /// Whether players lock in replies and roll for them ("Roll for
+    /// replies").
+    pub roll_replies: bool,
     /// Who may use console commands that change the game, by its settings
     /// value (`screens::options::CHEAT_RULES`).
     pub cheats: String,

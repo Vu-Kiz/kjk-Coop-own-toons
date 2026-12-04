@@ -320,6 +320,8 @@ pub enum LobbyIntent {
     Collision(String),
     /// The host turns "Show chosen replies" on or off.
     ShowReplies(bool),
+    /// The host turns "Roll for replies" on or off.
+    RollReplies(bool),
     /// The host sets who may use console commands that change the game,
     /// by its settings value (`screens::options::CHEAT_RULES`).
     Cheats(String),

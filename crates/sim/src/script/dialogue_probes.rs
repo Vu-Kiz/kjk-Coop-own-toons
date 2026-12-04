@@ -345,7 +345,25 @@ pub fn conversation() -> Conversation {
             from_ms: 1400,
             until_ms: 2900,
         }),
+        locks: BTreeMap::from([(1, 1), (2, 0)]),
+        passed: std::collections::BTreeSet::from([0, 3]),
+        lock_until_ms: 31_310,
+        rolls: Some(crate::script::dialogue::Rolls {
+            rounds: vec![
+                vec![roll(1, 1, 64), roll(2, 0, 64)],
+                vec![roll(1, 1, 12), roll(2, 0, 88)],
+            ],
+            nth: 0,
+            by: ObjectId(4),
+            from_ms: 1350,
+            until_ms: 4350,
+        }),
     }
+}
+
+/// Seat `seat`'s roll of `roll` for reply `nth`.
+fn roll(seat: u8, nth: u8, roll: u16) -> crate::script::dialogue::Roll {
+    crate::script::dialogue::Roll { seat, nth, roll }
 }
 
 fn told() -> Told {

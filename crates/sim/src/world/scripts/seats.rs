@@ -471,6 +471,8 @@ pub(super) fn answers(
         state.talk.heard.remove(&seat);
         for c in &mut state.talk.conversations {
             c.marks.retain(|marker, _| u32::from(*marker) != seat);
+            c.locks.retain(|locker, _| u32::from(*locker) != seat);
+            c.passed.retain(|passer| u32::from(*passer) != seat);
         }
     }
     let mut answers = BTreeMap::new();

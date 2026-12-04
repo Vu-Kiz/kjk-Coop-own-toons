@@ -68,6 +68,19 @@ pub(in crate::script) fn advance(step: &mut Step) {
         // `SKIP_AFTER_MS`, its lines skippable or not: it has no voice and
         // shows only for the other players.
         let skip_after_ms = step.book.dialogue.lines.skip_after_ms;
+        // Rolls shown take no answer either. Any player in the conversation
+        // skips them as it skips a reply shown, and the winner's reply is
+        // taken at once.
+        if let Some(rolls) = &c.rolls {
+            if answer.pick == Pick::Skip
+                && answer.by != ObjectId::INVALID
+                && now >= rolls.from_ms + skip_after_ms
+            {
+                answered.push(id);
+                step.run_rolls(id);
+            }
+            continue;
+        }
         if let Some(chosen) = c.chosen {
             if answer.pick == Pick::Skip
                 && answer.by != ObjectId::INVALID
@@ -101,6 +114,13 @@ pub(in crate::script) fn advance(step: &mut Step) {
                         .is_some_and(|dlg| story_with_rules(library, dlg, reply, step.book))
                 };
                 if !auto && may {
+                    // A reply that does not advance the story is locked in
+                    // for a roll where rolls apply (`rolls`). It takes no
+                    // turn from the other seats: each locks in its own.
+                    if !moves() && step.rolls_apply(at) {
+                        step.lock_in(at, seat, nth);
+                        continue;
+                    }
                     if pc(answer.by) || !moves() {
                         answered.push(id);
                         step.state.talk.conversations[at].asker = answer.by;
@@ -116,12 +136,25 @@ pub(in crate::script) fn advance(step: &mut Step) {
                     step.mark(seat, answer.by, nth);
                 }
             }
+            // The player does not mind which reply the roll takes.
+            Pick::Pass if may && !auto => step.pass(at, seat),
             Pick::Skip if !waiting && skippable && answer.by != ObjectId::INVALID => {
                 answered.push(id);
                 step.played(id);
             }
             _ => {}
         }
+    }
+    // Conversations whose players have all locked in, or whose lock-in time
+    // is over, roll; rolls whose time is over take the winner's reply. The
+    // reply taken may then be shown, below.
+    step.settle_locks();
+    let rolled: Vec<u32> = (step.state.talk.conversations.iter())
+        .filter(|c| c.rolls.as_ref().is_some_and(|rolls| now >= rolls.until_ms))
+        .map(|c| c.id)
+        .collect();
+    for id in rolled {
+        step.run_rolls(id);
     }
     // A reply shown before it runs runs once its time is over (issue 637).
     let shown: Vec<u32> = (step.state.talk.conversations.iter())

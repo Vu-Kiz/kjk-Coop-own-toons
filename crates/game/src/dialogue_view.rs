@@ -180,6 +180,7 @@ pub fn install(app: &mut World, setup: Setup) {
         face: None,
         models: BTreeMap::new(),
         chunks: SubtitleChunks::default(),
+        rolled: None,
     });
 }
 
@@ -241,6 +242,10 @@ pub(crate) struct Screen {
     face: Option<Face>,
     models: BTreeMap<String, Option<ModelIr>>,
     chunks: SubtitleChunks,
+    /// The result of the last rolls (`roll_result`), and the line they were
+    /// rolled on (conversation, when it was shown): the reply they won is
+    /// shown with the result under it while it is said.
+    rolled: Option<((u32, u64), String)>,
 }
 
 const MAX_SUBTITLE_CHUNKS: usize = 8;
@@ -549,9 +554,21 @@ pub(crate) fn said_with(raw: &[u8], fill: Fill, other: &dyn Fn(&str) -> Option<S
 
 /// Whether `talk`'s replies are offered now: its line has played and it
 /// waits on the player (a reply that says nothing is taken by itself), and
-/// no reply taken is shown before it runs (`Conversation::chosen`).
+/// no reply taken is shown before it runs (`Conversation::chosen`), nor
+/// are rolls for one (`Conversation::rolls`).
 fn answering(talk: &Conversation) -> bool {
-    talk.until_ms == u64::MAX && !talk.auto && !talk.replies.is_empty() && talk.chosen.is_none()
+    talk.until_ms == u64::MAX
+        && !talk.auto
+        && !talk.replies.is_empty()
+        && talk.chosen.is_none()
+        && talk.rolls.is_none()
+}
+
+/// Whether `talk` offers "I don't mind" under its replies: they are offered
+/// and the players roll for them (`Conversation::lock_until_ms`). The row
+/// comes right after the replies, at their count.
+fn offers_pass(talk: &Conversation) -> bool {
+    answering(talk) && talk.lock_until_ms != 0
 }
 
 /// The words of the reply `talk` shows before it runs (issue 637), if it
@@ -832,6 +849,7 @@ fn show(
     ),
     (input, watching, map): (Res<ReplyInput>, Res<Watching>, Prompts),
     mut logged: Local<Option<(u32, u32, bool)>>,
+    mut rolls_logged: Local<Option<(u32, u64)>>,
 ) {
     let (Some(mut screen), Some(own), Some(swap)) = (screen, own, swap) else {
         return;
@@ -857,22 +875,70 @@ fn show(
     let view = talk.filter(|talk| !computer(&swap, talk)).map(|talk| {
         let fill = Fill::to(snapshot, talk.pc);
         let (_, offered) = words(&screen, talk, &swap, fill);
-        let said = match (talk.chosen, &line) {
-            (Some(_), Some((by, said))) => match name_of(snapshot, &objects, *by) {
-                who if who.is_empty() => said.clone(),
-                who => [&who[..], b": ", said].concat(),
-            },
-            (_, line) => line
-                .as_ref()
-                .map_or_else(Vec::new, |(_, said)| said.clone()),
+        // While rolls are shown, the line says them and the reply they
+        // won; `offered` numbers each reply, so the reply's own words come
+        // from the DLG.
+        let won = talk.rolls.as_ref().and_then(|rolls| {
+            let dlg = swap.level.scripts()?.dialogue(&talk.dialog)?;
+            let node = dlg
+                .replies
+                .get(*talk.replies.get(usize::from(rolls.nth))? as usize)?;
+            let tlk = screen.tlk.as_deref();
+            let tlk = |strref| tlk?.text(strref).map(<[u8]>::to_vec);
+            rolls_words(talk, snapshot, &objects, &node_text(node, &tlk, fill))
+        });
+        let said = if let Some(won) = won {
+            won
+        } else {
+            match (talk.chosen, &line) {
+                (Some(_), Some((by, said))) => match name_of(snapshot, &objects, *by) {
+                    who if who.is_empty() => said.clone(),
+                    who => [&who[..], b": ", said].concat(),
+                },
+                (_, line) => line
+                    .as_ref()
+                    .map_or_else(Vec::new, |(_, said)| said.clone()),
+            }
         };
         // Any second seat, not `together` as the Leave row: a watching seat
         // sees the players' marks too.
         let shared = snapshot.seats() > 1;
-        let marks = shared.then(|| marks(&mut screen, talk, snapshot, &swap, &mut facts));
+        // While rolls are shown, the replies stay up, each with who picked
+        // it and what they rolled.
+        let rolling = talk.rolls.is_some();
+        let marks = match rolling {
+            true => Some(roll_marks(talk, snapshot, &objects)),
+            false => shared.then(|| marks(&mut screen, talk, snapshot, &swap, &mut facts)),
+        };
+        // Under them, who won and who lost, with each player's roll, then
+        // a Continue row. While rolls are shown any click skips them
+        // (`answer`), so the row only shows the way on.
+        let result = roll_result(talk, snapshot, &objects);
+        // Kept for the reply the rolls won, shown next on the same line: it
+        // is said with the result under it.
+        let line_now = (talk.id, talk.shown_ms);
+        if let Some(result) = &result {
+            screen.rolled = Some((line_now, result.clone()));
+        }
+        let won_result = (screen.rolled.as_ref())
+            .filter(|(rolled_on, _)| talk.chosen.is_some() && *rolled_on == line_now)
+            .map(|(_, result)| fmt_odyssey::code_page_bytes(result));
         DialogView {
             said,
-            replies: if answering(talk) { offered } else { Vec::new() },
+            replies: match (answering(talk), &result, won_result) {
+                (_, Some(result), _) => (offered.into_iter())
+                    .chain([
+                        fmt_odyssey::code_page_bytes(result),
+                        ui::strings::ROLLS_CONTINUE.as_bytes().to_vec(),
+                    ])
+                    .collect(),
+                (_, None, Some(won)) => vec![won],
+                (true, None, None) if offers_pass(talk) => (offered.into_iter())
+                    .chain([ui::strings::ROLLS_DONT_MIND.as_bytes().to_vec()])
+                    .collect(),
+                (true, None, None) => offered,
+                (false, None, None) => Vec::new(),
+            },
             focus: input.focus,
             scroll: input.scroll,
             marks,
@@ -923,6 +989,17 @@ fn show(
             }
             None => *logged = None,
             Some(_) => {}
+        }
+        // The result of each roll goes to the log too, once, so a player
+        // who looked away can read it on the messages page.
+        let rolled = talk.and_then(|talk| Some((talk, talk.rolls.as_ref()?.from_ms)));
+        if let Some((talk, from_ms)) = rolled
+            && *rolls_logged != Some((talk.id, from_ms))
+        {
+            *rolls_logged = Some((talk.id, from_ms));
+            if let Some(result) = roll_result(talk, snapshot, &objects) {
+                crate::message_log::push(&mut ui.vm.dialog_log, result);
+            }
         }
         ui.vm.dialog = view;
         ui.vm.requests = requests;
@@ -1116,7 +1193,9 @@ fn show(
 
 /// What the seats' marks were drawn for: the conversation, the line
 /// shown, the marks.
-type Marked = (u32, u64, BTreeMap<u8, u8>);
+/// The conversation, its line's start, its marks, its lock-ins and those
+/// who passed, as last drawn.
+type Marked = (u32, u64, BTreeMap<u8, u8>, BTreeMap<u8, u8>, BTreeSet<u8>);
 /// The names pointing at each reply pointed at, by its place.
 type Names = Vec<(u8, Vec<u8>)>;
 
@@ -1131,20 +1210,23 @@ fn marks(
     swap: &SceneSwap,
     facts: &mut console::DumpFacts,
 ) -> Names {
-    let now = (talk.id, talk.shown_ms, talk.marks.clone());
+    let now = (
+        talk.id,
+        talk.shown_ms,
+        talk.marks.clone(),
+        talk.locks.clone(),
+        talk.passed.clone(),
+    );
     if let Some((drawn, names)) = &screen.marks
         && *drawn == now
     {
         return names.clone();
     }
     let objects = sim::Instances::in_snapshot(&swap.level, snapshot);
-    let name = |seat: u8| {
-        snapshot
-            .body(sim::Seat(seat))
-            .and_then(|body| objects.of_entity(body))
-            .map(|facts| facts.name.clone())
-            .filter(|name| !name.is_empty())
-            .unwrap_or_else(|| format!("Player {}", u16::from(seat) + 1))
+    // A seat that locked in its reply for the roll says so after its name.
+    let name = |seat: u8| match talk.locks.contains_key(&seat) {
+        true => format!("{} (picked)", seat_name(snapshot, &objects, seat)),
+        false => seat_name(snapshot, &objects, seat),
     };
     let listed: Vec<serde_json::Value> = talk
         .marks
@@ -1160,6 +1242,15 @@ fn marks(
     for (&seat, &nth) in &talk.marks {
         by_reply.entry(nth).or_default().push(name(seat));
     }
+    // Those who do not mind, beside the "I don't mind" row after the
+    // replies (`offers_pass`).
+    if offers_pass(talk) {
+        let row = u8::try_from(talk.replies.len()).unwrap_or(u8::MAX);
+        for &seat in &talk.passed {
+            let named = seat_name(snapshot, &objects, seat);
+            by_reply.entry(row).or_default().push(named);
+        }
+    }
     let names: Names = by_reply
         .into_iter()
         .map(|(nth, names)| {
@@ -1171,6 +1262,111 @@ fn marks(
         .collect();
     screen.marks = Some((now, names.clone()));
     names
+}
+
+/// What a seat is called on the conversation screen: the name of the
+/// character it plays (a companion's own, or the player's character's from
+/// its persona, `name_of`), else "Player N" for a character with no name.
+fn seat_name(snapshot: &Snapshot, objects: &sim::Instances, seat: u8) -> String {
+    snapshot
+        .body(sim::Seat(seat))
+        .map(|body| name_of(snapshot, objects, ObjectId(body.id.0)))
+        .filter(|name| !name.is_empty())
+        .map(|name| fmt_odyssey::code_page(&name))
+        .unwrap_or_else(|| format!("Player {}", u16::from(seat) + 1))
+}
+
+/// The seat that won `rolls`: the one whose body the sim recorded
+/// (`Rolls::by`), else the highest roll of the last round.
+fn winner_seat(rolls: &sim::script::dialogue::Rolls, snapshot: &Snapshot) -> Option<u8> {
+    let rolled = || rolls.rounds.iter().flatten().map(|roll| roll.seat);
+    let body = |seat: u8| snapshot.body(sim::Seat(seat)).map(|body| body.id.0);
+    rolled()
+        .find(|seat| body(*seat) == Some(rolls.by.0))
+        .or_else(|| {
+            (rolls.rounds.last()?.iter())
+                .max_by_key(|roll| roll.roll)
+                .map(|roll| roll.seat)
+        })
+}
+
+/// The line at the top while `talk` shows rolls (`Conversation::rolls`):
+/// who won the roll, and the reply they won, `reply` being that reply's
+/// words. None while no rolls are shown.
+fn rolls_words(
+    talk: &Conversation,
+    snapshot: &Snapshot,
+    objects: &sim::Instances,
+    reply: &[u8],
+) -> Option<Vec<u8>> {
+    let rolls = talk.rolls.as_ref()?;
+    let winner = winner_seat(rolls, snapshot)?;
+    let mut words = fmt_odyssey::code_page_bytes(&seat_name(snapshot, objects, winner));
+    words.extend_from_slice(b" wins the roll: \"");
+    words.extend_from_slice(reply);
+    words.push(b'"');
+    Some(words)
+}
+
+/// The result of the rolls `talk` shows, as the row under the replies and
+/// the conversation history say it: the winner and their roll, then each
+/// other player and theirs ("Carth won with 88. Dax lost with 23."). A
+/// player who tied and rolled again is told by their last roll. None while
+/// no rolls are shown.
+fn roll_result(
+    talk: &Conversation,
+    snapshot: &Snapshot,
+    objects: &sim::Instances,
+) -> Option<String> {
+    let rolls = talk.rolls.as_ref()?;
+    // Each player's last roll, in seat order.
+    let mut last: BTreeMap<u8, u16> = BTreeMap::new();
+    for roll in rolls.rounds.iter().flatten() {
+        last.insert(roll.seat, roll.roll);
+    }
+    let winner = winner_seat(rolls, snapshot)?;
+    let said = |seat: u8, verb: &str| {
+        let roll = last.get(&seat).copied().unwrap_or(0);
+        format!("{} {verb} with {roll}.", seat_name(snapshot, objects, seat))
+    };
+    let lost = (last.keys().copied())
+        .filter(|seat| *seat != winner)
+        .map(|seat| said(seat, "lost"));
+    Some(
+        std::iter::once(said(winner, "won"))
+            .chain(lost)
+            .collect::<Vec<_>>()
+            .join(" "),
+    )
+}
+
+/// Beside each reply while `talk` shows rolls: the players who picked it,
+/// each with what they rolled. A player who tied and rolled again shows
+/// each roll in turn ("Carth 23 then 88"). Replies no one picked have
+/// nothing beside them.
+fn roll_marks(talk: &Conversation, snapshot: &Snapshot, objects: &sim::Instances) -> Names {
+    let Some(rolls) = &talk.rolls else {
+        return Vec::new();
+    };
+    let mut by_reply: BTreeMap<u8, Vec<String>> = BTreeMap::new();
+    for first in rolls.rounds.first().into_iter().flatten() {
+        let rolled: Vec<String> = (rolls.rounds.iter())
+            .filter_map(|round| round.iter().find(|roll| roll.seat == first.seat))
+            .map(|roll| roll.roll.to_string())
+            .collect();
+        let named = format!(
+            "{} {}",
+            seat_name(snapshot, objects, first.seat),
+            rolled.join(" then ")
+        );
+        by_reply.entry(first.nth).or_default().push(named);
+    }
+    (by_reply.into_iter())
+        .map(|(nth, names)| {
+            let names = format!("< {}", names.join(", "));
+            (nth, fmt_odyssey::code_page_bytes(&names))
+        })
+        .collect()
 }
 
 /// The player's input to the screen (see the module's docs): the pointer
@@ -1331,11 +1527,14 @@ fn answer(
         }
     }
     let offered = talk.replies.len() as u8;
+    // The rows the highlight walks: the replies, and "I don't mind" after
+    // them where the players roll (`offers_pass`).
+    let rows = offered + u8::from(offers_pass(talk));
     let step =
         i32::from(keys.just_pressed(KeyCode::ArrowDown) || pad.any(&[GamepadButton::DPadDown]))
             - i32::from(keys.just_pressed(KeyCode::ArrowUp) || pad.any(&[GamepadButton::DPadUp]))
             - pad.flick.y;
-    input.focus = (i32::from(input.focus) + step).rem_euclid(i32::from(offered)) as u8;
+    input.focus = (i32::from(input.focus) + step).rem_euclid(i32::from(rows)) as u8;
     if step != 0
         && let Some((placed, _)) = &placed
     {
@@ -1348,8 +1547,18 @@ fn answer(
         .and_then(|((at, _), (placed, window))| placed.row_at(*window, [at.x, at.y]));
     let moved = pointer.map(|(at, _)| at) != *last;
     *last = pointer.map(|(at, _)| at);
-    if let Some(nth) = pointed.filter(|nth| *nth < offered && moved) {
+    if let Some(nth) = pointed.filter(|nth| *nth < rows && moved) {
         input.focus = nth;
+    }
+    // "I don't mind", the row after the replies, clicked or confirmed while
+    // highlighted: the player passes. They may still pick a reply after, so
+    // the line keeps taking their answers.
+    let on_pass = rows > offered
+        && (clicked && pointed == Some(offered) || confirmed && input.focus == offered);
+    if on_pass {
+        take(&mut swallowed);
+        input.pick = Some(Pick::Pass);
+        return;
     }
     let digit = DIGITS
         .iter()
@@ -1381,6 +1590,7 @@ fn answer(
             input.answered = Some(line);
         }
     } else if shared
+        && input.focus < offered
         && (step != 0 || pointed.is_some() && moved)
         && input.pointed != Some((line, input.focus))
     {
@@ -1782,6 +1992,7 @@ pub fn stop_line_probes() -> sim::probe::Checks {
         face: None,
         models: BTreeMap::new(),
         chunks: SubtitleChunks::default(),
+        rolled: None,
     };
 
     let mut pending_screen = test_screen();
