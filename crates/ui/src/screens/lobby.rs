@@ -104,7 +104,8 @@ const ROW_TOP: i32 = 372;
 const ROW_PORTRAIT: i32 = 38;
 /// The host's settings' rows, in the Game panel under the save, from the
 /// top: the first's top and the pitch between them.
-const SETTINGS: [&str; 5] = [
+const SETTINGS: [&str; 6] = [
+    "BTN_GUESTS",
     "BTN_SABER",
     "BTN_COLLISION",
     "BTN_REPLIES",
@@ -112,7 +113,10 @@ const SETTINGS: [&str; 5] = [
     "BTN_CHEATS",
 ];
 const SETTINGS_TOP: i32 = 236;
-const SETTINGS_PITCH: i32 = 23;
+const SETTINGS_PITCH: i32 = 20;
+/// Each setting row's height: its pitch, so six rows end above the host's
+/// address.
+const SETTINGS_HEIGHT: i32 = 20;
 /// The bottom row's buttons: tag, left, width.
 const BUTTONS: [(&str, i32, i32); 4] = [
     ("BTN_BACK", 75, 120),
@@ -389,6 +393,7 @@ impl Lobby {
             "BTN_COLLISION" => strings::COLLISION_HELP.to_string(),
             "BTN_REPLIES" => strings::SHOW_REPLIES_HELP.to_string(),
             "BTN_ROLLS" => strings::ROLL_REPLIES_HELP.to_string(),
+            "BTN_GUESTS" => strings::GUESTS_HELP.to_string(),
             "BTN_CHEATS" => strings::CHEATS_HELP.to_string(),
             tag => match index(tag, "BTN_NPC").and_then(|at| entry(lobby, at)) {
                 Some(entry) => Lobby::told_of(lobby, entry),
@@ -565,7 +570,7 @@ impl Screen for Lobby {
             (
                 "LBL_NPC_NAME",
                 "LBL_ADDRESS".into(),
-                [418, 354, 296, 16],
+                [418, 357, 296, 14],
                 small,
             ),
             ("LBL_NPC_NAME", "LBL_DESC".into(), [86, 456, 628, 42], small),
@@ -574,7 +579,12 @@ impl Screen for Lobby {
         // The settings' rows, one under another.
         for (at, tag) in SETTINGS.iter().enumerate() {
             let top = SETTINGS_TOP + at as i32 * SETTINGS_PITCH;
-            made.push(("BTN_ACCEPT", tag.to_string(), [418, top, 296, 22], None));
+            made.push((
+                "BTN_ACCEPT",
+                tag.to_string(),
+                [418, top, 296, SETTINGS_HEIGHT],
+                None,
+            ));
         }
         // The places the row does not use sit on its last one, hidden.
         let shown = self.places.clamp(ROW_FULL, ROW) as i32;
@@ -660,6 +670,14 @@ impl Screen for Lobby {
                 }
                 .to_string(),
             ),
+            "BTN_GUESTS" => Lobby::setting(
+                lobby,
+                match lobby.own_characters {
+                    true => strings::GUESTS_OWN,
+                    false => strings::GUESTS_COMPANIONS,
+                }
+                .to_string(),
+            ),
             "BTN_ROLLS" => Lobby::setting(
                 lobby,
                 match lobby.roll_replies {
@@ -710,6 +728,7 @@ impl Screen for Lobby {
                 .map(|mode| LobbyIntent::Collision(mode.into())),
             "BTN_REPLIES" if host => Some(LobbyIntent::ShowReplies(!lobby.show_replies)),
             "BTN_ROLLS" if host => Some(LobbyIntent::RollReplies(next_rolls(lobby))),
+            "BTN_GUESTS" if host => Some(LobbyIntent::OwnCharacters(!lobby.own_characters)),
             "BTN_CHEATS" if host => next(super::options::CHEAT_RULES, &lobby.cheats)
                 .map(|rule| LobbyIntent::Cheats(rule.into())),
             tag => (index(tag, "BTN_NPC").and_then(|at| entry(lobby, at)))

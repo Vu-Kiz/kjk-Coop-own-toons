@@ -69,6 +69,9 @@ pub enum Playing {
     Companion(u8),
     /// A remote droid, because the party has no companion for this player.
     Droid,
+    /// The guest's own character, beside the main character, while the
+    /// host lets guests play their own characters (`Lobby::own_characters`).
+    Own,
 }
 
 /// What a player asks for in the lobby: the story's character, or the
@@ -112,6 +115,11 @@ pub struct Lobby {
     /// of `dialogue.coop.lock_in_choices_ms`; the rulebook's
     /// `dialogue.coop.lock_in_ms` in a new lobby).
     pub lock_in_ms: u64,
+    /// Whether the guests play characters of their own beside the main
+    /// character ("Guests play: Their own characters"), instead of the
+    /// party's companions (off in a new lobby). The host always plays the
+    /// main character then.
+    pub own_characters: bool,
     /// Who may use the console's commands that change the game (the
     /// Cheats row, Host only in a new lobby).
     pub cheats: sim::cheats::Rule,
@@ -133,6 +141,7 @@ impl Lobby {
             show_replies: true,
             roll_replies: true,
             lock_in_ms: rules::dialogue::coop::LOCK_IN_MS,
+            own_characters: false,
             cheats: sim::cheats::Rule::Host,
             allow_client_mods: true,
             companions: Vec::new(),
@@ -302,9 +311,13 @@ impl Lobby {
         }
     }
 
-    /// The default companion for a new guest, taken out of the host's
-    /// places.
+    /// What a new guest plays: their own character where the host lets
+    /// guests play their own, else the default companion, taken out of the
+    /// host's places.
     fn take_default(&mut self) -> Playing {
+        if self.own_characters {
+            return Playing::Own;
+        }
         match self.default_companion() {
             Some(npc) => {
                 self.with_party.retain(|&held| held != npc);
@@ -349,6 +362,11 @@ impl Lobby {
         let Some(own) = self.playing(slot) else {
             return false;
         };
+        // Guests who play their own characters choose no companion, and the
+        // host keeps the main character.
+        if self.own_characters {
+            return false;
+        }
         let before = self.slots.clone();
         let npc = match pick {
             Pick::Hero if own == Playing::Hero => return true,
@@ -467,6 +485,35 @@ impl Lobby {
                 place.ready = false;
             }
         }
+    }
+
+    /// The host lets guests play their own characters (`on`), or the
+    /// party's companions again. Either way the host plays the main
+    /// character, and every guest gets what a new guest would: their own
+    /// character, or the default companion in slot order. Every guest's
+    /// Ready mark is cleared. Whether it changed.
+    pub fn set_own_characters(&mut self, on: bool) -> bool {
+        if self.own_characters == on {
+            return false;
+        }
+        self.own_characters = on;
+        let guests: Vec<usize> = (1..SLOTS)
+            .filter(|&slot| self.slots[slot].is_some())
+            .collect();
+        // The host takes the main character back, and each guest gives up
+        // what they had before any guest is given something new.
+        self.set_playing(0, Playing::Hero);
+        for &slot in &guests {
+            self.set_playing(slot, Playing::Droid);
+        }
+        for slot in guests {
+            let playing = self.take_default();
+            if let Some(Some(place)) = self.slots.get_mut(slot) {
+                place.playing = playing;
+                place.ready = false;
+            }
+        }
+        true
     }
 
     /// Each occupied slot when the game starts, by slot: its simulation

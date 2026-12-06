@@ -1478,6 +1478,49 @@ impl Save {
         self.snapshot.kept = kept;
     }
 
+    /// Each of `seats` gets a body of its own (`Kind::Avatar`) where it has
+    /// none: the co-op lobby's guests who play their own characters. Each
+    /// new body is a copy of the first seat's, as a new world places its
+    /// seats (`world::state::spawn_offset_m`, the same spacing), with the
+    /// starting soldier's sheet until the guest's character is made
+    /// (`SimWorld::create`). A seat that has a body keeps it, as a save
+    /// made with that seat's character has it. Nothing is added when the
+    /// first seat has no body to copy.
+    pub fn seat_avatars(&mut self, seats: &[crate::Seat]) {
+        let snapshot = &mut self.snapshot;
+        let Some(first) = snapshot.own(crate::Seat(0)).cloned() else {
+            return;
+        };
+        let total = (seats.iter().map(|seat| seat.0).max())
+            .unwrap_or(0)
+            .saturating_add(1);
+        for &seat in seats {
+            if seat.0 == 0 || snapshot.own(seat).is_some() {
+                continue;
+            }
+            let [dx, dy] = crate::world::state::spawn_offset_m(seat.0, total);
+            let sheet = crate::combat::Sheet::dev_soldier();
+            let mut body = first.clone();
+            body.id = crate::SimId(snapshot.next_id);
+            body.kind = crate::Kind::Avatar(seat);
+            body.position = [
+                first.position[0] + dx,
+                first.position[1] + dy,
+                first.position[2],
+            ];
+            body.velocity = [0.0; 3];
+            if let Some(player) = body.player.as_mut() {
+                player.origin[0] += dx / collision::UNIT;
+                player.origin[1] += dy / collision::UNIT;
+                player.velocity = [0.0; 3];
+            }
+            body.fighter = Some(crate::combat::Fighter::of(&sheet));
+            body.sheet = Some(sheet);
+            snapshot.next_id += 1;
+            snapshot.entities.push(body);
+        }
+    }
+
     /// Queues the routines that make `wanted` the party (by party number) as
     /// this save loads, for the co-op lobby's choices: the members not wanted
     /// leave and their creatures are dismissed (`calls::dismiss`, as the party

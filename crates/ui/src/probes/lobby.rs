@@ -57,6 +57,7 @@ fn sample(own_slot: usize) -> ViewModel {
             show_replies: true,
             roll_replies: true,
             lock_in_ms: rules::dialogue::coop::LOCK_IN_CHOICES_MS[0],
+            own_characters: false,
             cheats: "host".into(),
             hero: Some(LobbyHeroView {
                 name: b"Dax".to_vec(),
@@ -220,7 +221,7 @@ fn presses() -> Check {
     let host = sample(0);
     let guest = sample(2);
     let greyed = |vm: &ViewModel, tag| state(&mut Lobby::default(), vm, None, tag).look.greyed;
-    let cases: [(&str, &ViewModel, &str, Vec<Intent>); 19] = [
+    let cases: [(&str, &ViewModel, &str, Vec<Intent>); 21] = [
         (
             "host saber",
             &host,
@@ -238,6 +239,12 @@ fn presses() -> Check {
             &host,
             "BTN_REPLIES",
             lobby(LobbyIntent::ShowReplies(false)),
+        ),
+        (
+            "host guests",
+            &host,
+            "BTN_GUESTS",
+            lobby(LobbyIntent::OwnCharacters(true)),
         ),
         (
             "host rolls",
@@ -259,6 +266,7 @@ fn presses() -> Check {
         ("guest collision", &guest, "BTN_COLLISION", Vec::new()),
         ("guest replies", &guest, "BTN_REPLIES", Vec::new()),
         ("guest rolls", &guest, "BTN_ROLLS", Vec::new()),
+        ("guest guests", &guest, "BTN_GUESTS", Vec::new()),
         ("host taken away", &host, "BTN_NPC4", Vec::new()),
         ("guest taken away", &guest, "BTN_NPC4", Vec::new()),
         (
@@ -587,6 +595,7 @@ fn built() -> Check {
         "BTN_COLLISION",
         "BTN_REPLIES",
         "BTN_ROLLS",
+        "BTN_GUESTS",
         "LBL_DESC",
         "LBL_SLOT2",
         "LBL_CNAME11",

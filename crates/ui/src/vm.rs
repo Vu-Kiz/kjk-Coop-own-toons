@@ -1245,6 +1245,8 @@ pub struct LobbyView {
     pub roll_replies: bool,
     /// How long players have to lock in replies (ms).
     pub lock_in_ms: u64,
+    /// Whether guests play their own characters ("Guests play").
+    pub own_characters: bool,
     /// Who may use console commands that change the game, by its settings
     /// value (`screens::options::CHEAT_RULES`).
     pub cheats: String,
