@@ -1248,6 +1248,10 @@ pub const ROLL_REPLIES: &str = "game.roll_replies";
 /// milliseconds; the rulebook's `dialogue.coop.lock_in_ms` while unset.
 pub const LOCK_IN: &str = "game.lock_in_ms";
 
+/// The key of the host's "Guests play" (`game::lobby_host`): `true` when
+/// guests play their own characters, companions while unset.
+pub const OWN_CHARACTERS: &str = "game.own_characters";
+
 /// The combat page's rows: the saber rules a session played here plays by,
 /// the three duel options, the hilts KOTOR's single- and double-bladed
 /// lightsabers are drawn with, whether characters use Movie Duels'

@@ -5,6 +5,7 @@
 //! lobby     = flags u8 (1: a save is chosen), [summary],
 //!             saber rules text, collision u8, show replies u8 (0 off, 1 on),
 //!             roll replies u8 (0 off, 1 on), lock-in time varint (ms),
+//!             own characters u8 (0 guests play companions, 1 their own),
 //!             cheats u8,
 //!             count u8, companion*, count u8, npc u8*,
 //!             slot*   (exactly SLOTS of them)
@@ -14,7 +15,8 @@
 //! companion = npc u8, name bytes, portrait text, class bytes, level u8,
 //!             choice u8 (0 open, 1 not available, 2 required)
 //! slot      = 0 (empty), or 1, name text, playing u8 (0 the main
-//!             character, 1 a companion then its npc u8, 2 a droid),
+//!             character, 1 a companion then its npc u8, 2 a droid, 3 the
+//!             guest's own character),
 //!             ready u8, delay u16
 //! bytes     = varint(len) then the bytes: game text in its code page
 //! ```
@@ -71,6 +73,7 @@ pub fn put_lobby(out: &mut Vec<u8>, lobby: &Lobby) {
     out.push(u8::from(lobby.show_replies));
     out.push(u8::from(lobby.roll_replies));
     put_varint(out, lobby.lock_in_ms);
+    out.push(u8::from(lobby.own_characters));
     out.push(lobby.cheats.code());
     let companions = &lobby.companions[..lobby.companions.len().min(MAX_COMPANIONS)];
     out.push(companions.len() as u8);
@@ -96,6 +99,7 @@ pub fn put_lobby(out: &mut Vec<u8>, lobby: &Lobby) {
             Playing::Hero => out.push(0),
             Playing::Companion(npc) => out.extend_from_slice(&[1, npc]),
             Playing::Droid => out.push(2),
+            Playing::Own => out.push(3),
         }
         out.push(u8::from(slot.ready));
         put_u16(out, slot.delay_ms);
@@ -131,6 +135,7 @@ pub fn read_lobby(input: &mut Reader<'_>) -> Result<Lobby, WireError> {
     let show_replies = flag(input, "show replies")?;
     let roll_replies = flag(input, "roll replies")?;
     let lock_in_ms = input.varint("lock-in time")?;
+    let own_characters = flag(input, "own characters")?;
     let cheats = sim::cheats::Rule::from_code(input.u8("cheats")?).ok_or(invalid("cheats"))?;
     let count = input.count("companions", MAX_COMPANIONS)?;
     let companions = (0..count)
@@ -157,6 +162,7 @@ pub fn read_lobby(input: &mut Reader<'_>) -> Result<Lobby, WireError> {
             0 => Playing::Hero,
             1 => Playing::Companion(input.u8("npc")?),
             2 => Playing::Droid,
+            3 => Playing::Own,
             _ => return Err(invalid("playing")),
         };
         *slot = Some(Slot {
@@ -173,6 +179,7 @@ pub fn read_lobby(input: &mut Reader<'_>) -> Result<Lobby, WireError> {
         show_replies,
         roll_replies,
         lock_in_ms,
+        own_characters,
         cheats,
         companions,
         with_party,

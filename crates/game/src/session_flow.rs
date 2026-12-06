@@ -447,7 +447,7 @@ fn prepare(intent: SessionIntent, player: bool) -> Receiver<Progress> {
 pub(crate) fn host_from_lobby(
     save: Option<sim::Save>,
     character: Option<ui::intent::CharacterDesc>,
-    game: vfs::Game,
+    (game, guests): (vfs::Game, sim::Guests),
     port: u16,
     net: crate::solo::OpenNet,
 ) -> Receiver<Progress> {
@@ -465,7 +465,7 @@ pub(crate) fn host_from_lobby(
                     stage: new_game(Some(game)),
                     arrive: None,
                     seats: session::lobby::SLOTS as u8,
-                    guests: sim::Guests::Companions,
+                    guests,
                     address: std::net::SocketAddr::new(
                         std::net::Ipv6Addr::UNSPECIFIED.into(),
                         port,

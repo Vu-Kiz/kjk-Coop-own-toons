@@ -407,6 +407,7 @@ pub fn lobby_of(chosen: &Chosen) -> Lobby {
     lobby.show_replies = settings.on(ui::screens::options::SHOW_REPLIES);
     lobby.roll_replies = settings.on(ui::screens::options::ROLL_REPLIES);
     lobby.lock_in_ms = crate::settings::lock_in_ms(&settings);
+    lobby.own_characters = settings.value(ui::screens::options::OWN_CHARACTERS) == Some("true");
     lobby.cheats = crate::console_view::coop_rule(Some(&settings));
     lobby.reset(
         chosen.summary.clone(),
@@ -552,8 +553,25 @@ pub fn started(save: &sim::Save, lobby: &Lobby) -> Result<sim::Save, String> {
         })
         .collect();
     save.seat_companions(&seats);
-    save.plan_for(u8::try_from(1 + seats.len()).unwrap_or(u8::MAX));
+    // Guests who play their own characters each get a body beside the
+    // main character.
+    let own: Vec<sim::Seat> = (lobby.seats().into_iter())
+        .filter(|(_, _, playing)| *playing == Playing::Own)
+        .map(|(_, seat, _)| sim::Seat(seat))
+        .collect();
+    save.seat_avatars(&own);
+    save.plan_for(u8::try_from(1 + seats.len() + own.len()).unwrap_or(u8::MAX));
     Ok(save)
+}
+
+/// What the world's guests play when `lobby` starts: a body each where the
+/// host lets guests play their own characters, else the party's
+/// companions.
+pub fn guests_of(lobby: &Lobby) -> sim::Guests {
+    match lobby.own_characters {
+        true => sim::Guests::Avatars,
+        false => sim::Guests::Companions,
+    }
 }
 
 /// Each occupied slot's simulation seat when `lobby` starts, as the
@@ -647,6 +665,12 @@ pub fn view(lobby: &Lobby, own_slot: usize) -> LobbyView {
                 None,
                 true,
             ),
+            Playing::Own => (
+                ui::strings::bytes(ui::strings::LOBBY_OWN_CHARACTER),
+                Vec::new(),
+                None,
+                false,
+            ),
         };
         Some(LobbySlotView {
             player: place.name.clone(),
@@ -683,6 +707,7 @@ pub fn view(lobby: &Lobby, own_slot: usize) -> LobbyView {
         show_replies: lobby.show_replies,
         roll_replies: lobby.roll_replies,
         lock_in_ms: lobby.lock_in_ms,
+        own_characters: lobby.own_characters,
         cheats: crate::console_view::rule_key(lobby.cheats).to_string(),
         hero,
         companions,
@@ -732,6 +757,13 @@ fn apply(host: &mut LobbyHost, intent: &LobbyIntent, intents: &mut Vec<Intent>) 
                     ms.to_string(),
                 ));
             }
+        }
+        LobbyIntent::OwnCharacters(on) => {
+            host.lobby.set_own_characters(*on);
+            intents.push(Intent::Setting(
+                ui::screens::options::OWN_CHARACTERS.into(),
+                on.to_string(),
+            ));
         }
         LobbyIntent::Cheats(key) => {
             host.lobby.cheats = crate::console_view::rule_named(key);
@@ -884,7 +916,7 @@ fn start(world: &mut World, mut host: LobbyHost) {
     let job = crate::session_flow::host_from_lobby(
         save,
         chosen.character.clone(),
-        chosen.game,
+        (chosen.game, guests_of(&host.lobby)),
         host.port,
         net,
     );

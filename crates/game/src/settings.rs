@@ -1017,7 +1017,7 @@ const V0_24_0_EFFECTS: [(&str, &str); 5] = [
     ("display.rt_reflections", "true"),
 ];
 
-const DEFAULTS: [(&str, &str); 66] = [
+const DEFAULTS: [(&str, &str); 67] = [
     ("mouse.sensitivity", "0.50"),
     ("pad.sensitivity", "0.50"),
     ("pad.invert", "false"),
@@ -1085,6 +1085,7 @@ const DEFAULTS: [(&str, &str); 66] = [
     (ui::screens::options::SHOW_REPLIES, "true"),
     (ui::screens::options::ROLL_REPLIES, "true"),
     (ui::screens::options::LOCK_IN, ""),
+    (ui::screens::options::OWN_CHARACTERS, "false"),
     (HILT_SINGLE, ""),
     (HILT_DOUBLE, ""),
 ];
