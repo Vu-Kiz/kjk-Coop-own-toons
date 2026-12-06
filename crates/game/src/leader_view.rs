@@ -181,8 +181,12 @@ pub fn probes() -> sim::probe::Checks {
 /// Whether the first seat may lead through `member`: standing, and no
 /// guest's to play (I30 P2). The character the first seat is switched to
 /// (`world::switch`) is driven by that seat itself, and takes the lead
-/// back.
+/// back. A guest's own character, which the HUD lists when guests play
+/// their own characters (`cast::bar_of`), is always that guest's.
 fn leads(member: &sim::EntityState) -> bool {
+    if matches!(member.kind, sim::Kind::Avatar(seat) if seat != Seat(0)) {
+        return false;
+    }
     member.fighter.is_none_or(|fighter| {
         fighter.alive() && fighter.mind.driver.is_none_or(|seat| seat == Seat(0))
     })

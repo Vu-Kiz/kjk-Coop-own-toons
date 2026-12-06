@@ -819,20 +819,34 @@ pub fn party_of(snapshot: &Snapshot, seat: Seat) -> Vec<&EntityState> {
 /// it. Its portrait clicks and leader key can then take a companion no
 /// player controls (`Action::Play`). Any other guest without a body sees
 /// `party_of` too.
+///
+/// When guests play their own characters, each of those characters is a
+/// player's own body and follows no seat, so the first seat's party does
+/// not list it. Every player's bar then lists the other players' own
+/// characters after the party, in seat order, so all players see each
+/// other.
 pub fn bar_of(snapshot: &Snapshot, seat: Seat) -> Vec<&EntityState> {
-    if seat == Seat(0) {
-        return party_of(snapshot, seat);
-    }
-    let Some(body) = snapshot.body(seat) else {
-        return if snapshot.remote(seat).is_some() {
-            party_of(snapshot, Seat(0))
-        } else {
-            party_of(snapshot, seat)
-        };
+    let mut party = match snapshot.body(seat) {
+        _ if seat == Seat(0) => party_of(snapshot, seat),
+        None if snapshot.remote(seat).is_some() => party_of(snapshot, Seat(0)),
+        None => party_of(snapshot, seat),
+        Some(body) => {
+            let mut party = party_of(snapshot, Seat(0));
+            party.retain(|member| member.id != body.id);
+            party.insert(0, body);
+            party
+        }
     };
-    let mut party = party_of(snapshot, Seat(0));
-    party.retain(|member| member.id != body.id);
-    party.insert(0, body);
+    let others = (1..snapshot.seats())
+        .map(Seat)
+        .filter(|other| *other != seat)
+        .filter_map(|other| snapshot.own(other))
+        .filter(|own| matches!(own.kind, sim::Kind::Avatar(_)));
+    for own in others {
+        if !party.iter().any(|member| member.id == own.id) {
+            party.push(own);
+        }
+    }
     party
 }
 
