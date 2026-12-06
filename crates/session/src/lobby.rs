@@ -82,14 +82,39 @@ pub enum Pick {
     Companion(u8),
 }
 
+/// A character a guest made in character creation on their own machine, to
+/// play as their own character. `class` is a `classes.2da` row, `portrait`
+/// a player portrait's texture, `abilities` the six scores from strength to
+/// charisma, `skills` the eight skills' ranks, and `feats` the `feat.2da`
+/// rows the guest picked (none means the game picks them). `class_name` is
+/// the class's name in the host's game text, which the host fills in when it
+/// accepts the character, so every player's lobby can show it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Made {
+    pub class: u8,
+    pub female: bool,
+    pub portrait: String,
+    pub abilities: [u8; 6],
+    pub skills: [u8; 8],
+    pub name: String,
+    pub feats: Vec<u16>,
+    pub class_name: Vec<u8>,
+}
+
 /// A player in the lobby. `name` is shown as the player's game sent it.
-/// `delay_ms` is the connection's round trip time.
+/// `delay_ms` is the connection's round trip time. `made` is the character
+/// the guest made to play as their own character, once the host accepted
+/// one. A guest who plays their own character without one plays the
+/// starting soldier. `refused` says the host refused the last character the
+/// guest sent, so the guest's lobby can say so.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Slot {
     pub name: String,
     pub playing: Playing,
     pub ready: bool,
     pub delay_ms: u16,
+    pub made: Option<Made>,
+    pub refused: bool,
 }
 
 /// The whole lobby. `summary` is `None` while the host is choosing a save.
@@ -146,6 +171,8 @@ impl Lobby {
                     playing: Playing::Hero,
                     ready: true,
                     delay_ms: 0,
+                    made: None,
+                    refused: false,
                 }),
                 None,
                 None,
@@ -282,6 +309,8 @@ impl Lobby {
             playing,
             ready: false,
             delay_ms: 0,
+            made: None,
+            refused: false,
         });
         true
     }
@@ -421,6 +450,47 @@ impl Lobby {
         }
         self.with_party.push(npc);
         true
+    }
+
+    /// The guest in slot `slot` made `made` to play as their own character.
+    /// The host checks the character against its game's rules before it
+    /// calls this. The character replaces any the guest made before, and the
+    /// guest's Ready mark is cleared. Refused for the host's slot, an empty
+    /// slot, and a guest who does not play their own character. Whether it
+    /// was taken.
+    pub fn set_made(&mut self, slot: usize, made: Made) -> bool {
+        if slot == 0 || self.playing(slot) != Some(Playing::Own) {
+            return false;
+        }
+        let Some(Some(place)) = self.slots.get_mut(slot) else {
+            return false;
+        };
+        place.made = Some(made);
+        place.refused = false;
+        place.ready = false;
+        true
+    }
+
+    /// The host refused the character the guest in slot `slot` sent. The
+    /// guest keeps the character they had before, if any.
+    pub fn refuse_made(&mut self, slot: usize) {
+        if slot > 0
+            && let Some(Some(place)) = self.slots.get_mut(slot)
+        {
+            place.refused = true;
+        }
+    }
+
+    /// The characters the guests made, by simulation seat, for the guests
+    /// who play their own characters when the game starts.
+    pub fn made_by_seat(&self) -> Vec<(u8, Made)> {
+        (self.seats().into_iter())
+            .filter(|(_, _, playing)| *playing == Playing::Own)
+            .filter_map(|(slot, seat, _)| {
+                let made = self.slots[slot].as_ref()?.made.clone()?;
+                Some((seat, made))
+            })
+            .collect()
     }
 
     /// Sets the Ready mark of the guest in slot `slot`.
@@ -995,6 +1065,50 @@ pub mod probes {
             "no run of changes leaves the lobby without exactly one main character",
             always_one_hero(),
         ));
+        checks.push((
+            "a guest's own character is taken only while guests play their own",
+            own_made(),
+        ));
         checks
+    }
+
+    /// A character a guest made, named `name`.
+    pub fn made(name: &str) -> Made {
+        Made {
+            class: 0,
+            female: false,
+            portrait: "po_pmhc01".into(),
+            abilities: [14; 6],
+            skills: [1, 0, 0, 0, 0, 0, 0, 0],
+            name: name.into(),
+            feats: vec![1, 2],
+            class_name: b"Soldier".to_vec(),
+        }
+    }
+
+    /// A guest's character is refused while guests play companions and for
+    /// the host. While guests play their own, it is taken, it clears the
+    /// guest's Ready mark, a second one replaces the first, and it is given
+    /// to the guest's seat at the start.
+    fn own_made() -> Result<String, String> {
+        let mut lobby = usual(2);
+        if lobby.set_made(1, made("Early")) {
+            return Err("taken while guests play companions".into());
+        }
+        lobby.set_own_characters(true);
+        mark_ready(&mut lobby);
+        if lobby.set_made(0, made("Host")) {
+            return Err("taken for the host's slot".into());
+        }
+        let taken = lobby.set_made(1, made("First")) && lobby.set_made(1, made("Second"));
+        let ready = lobby.slots[1].as_ref().is_some_and(|slot| slot.ready);
+        let by_seat: Vec<(u8, String)> = (lobby.made_by_seat().into_iter())
+            .map(|(seat, made)| (seat, made.name))
+            .collect();
+        let seen = format!("taken {taken}, ready {ready}, by seat {by_seat:?}");
+        match taken && !ready && by_seat == [(1, "Second".to_string())] {
+            true => Ok(seen),
+            false => Err(seen),
+        }
     }
 }

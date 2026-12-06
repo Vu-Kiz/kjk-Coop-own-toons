@@ -17,17 +17,66 @@
 //! slot      = 0 (empty), or 1, name text, playing u8 (0 the main
 //!             character, 1 a companion then its npc u8, 2 a droid, 3 the
 //!             guest's own character),
-//!             ready u8, delay u16
+//!             ready u8, delay u16, 0 (no character made) or 1 then made,
+//!             refused u8 (1: the host refused the last character sent)
+//! made      = class u8, female u8, portrait text, scores 6 u8, ranks 8 u8,
+//!             name text, count u8, feat u16*, class name bytes
 //! bytes     = varint(len) then the bytes: game text in its code page
 //! ```
+//!
+//! A guest sends a character they made with the `Character` message, as a
+//! `made` (`msg`). The host fills in the class name.
 
-use ::session::lobby::{Collision, Companion, Game, Lobby, Playing, SLOTS, Slot, Summary};
+use ::session::lobby::{Collision, Companion, Game, Lobby, Made, Playing, SLOTS, Slot, Summary};
 use sim::script::party_choice::Choice;
 
 use crate::wire::{MAX_TEXT, Reader, WireError, put_text, put_u16, put_varint};
 
 /// The most companions a lobby lists (KOTOR 2 has 12).
 const MAX_COMPANIONS: usize = 16;
+/// The most feats a made character lists. Character creation picks one or
+/// two, and a mod's class may grant a few more.
+const MAX_FEATS: usize = 32;
+
+/// Appends `made`.
+pub fn put_made(out: &mut Vec<u8>, made: &Made) {
+    out.push(made.class);
+    out.push(u8::from(made.female));
+    put_text(out, &made.portrait);
+    out.extend_from_slice(&made.abilities);
+    out.extend_from_slice(&made.skills);
+    put_text(out, &made.name);
+    let feats = &made.feats[..made.feats.len().min(MAX_FEATS)];
+    out.push(feats.len() as u8);
+    for feat in feats {
+        put_u16(out, *feat);
+    }
+    put_bytes(out, &made.class_name);
+}
+
+/// Reads a character written by `put_made`.
+pub fn read_made(input: &mut Reader<'_>) -> Result<Made, WireError> {
+    let class = input.u8("class")?;
+    let female = flag(input, "female")?;
+    let portrait = input.text("portrait")?;
+    let abilities = input.array("scores")?;
+    let skills = input.array("ranks")?;
+    let name = input.text("character name")?;
+    let count = input.count("feats", MAX_FEATS)?;
+    let feats = (0..count)
+        .map(|_| input.u16("feat"))
+        .collect::<Result<Vec<_>, WireError>>()?;
+    Ok(Made {
+        class,
+        female,
+        portrait,
+        abilities,
+        skills,
+        name,
+        feats,
+        class_name: bytes(input, "class name")?,
+    })
+}
 
 fn put_bytes(out: &mut Vec<u8>, bytes: &[u8]) {
     let bytes = &bytes[..bytes.len().min(MAX_TEXT)];
@@ -103,6 +152,14 @@ pub fn put_lobby(out: &mut Vec<u8>, lobby: &Lobby) {
         }
         out.push(u8::from(slot.ready));
         put_u16(out, slot.delay_ms);
+        match &slot.made {
+            Some(made) => {
+                out.push(1);
+                put_made(out, made);
+            }
+            None => out.push(0),
+        }
+        out.push(u8::from(slot.refused));
     }
 }
 
@@ -165,11 +222,19 @@ pub fn read_lobby(input: &mut Reader<'_>) -> Result<Lobby, WireError> {
             3 => Playing::Own,
             _ => return Err(invalid("playing")),
         };
+        let ready = flag(input, "ready")?;
+        let delay_ms = input.u16("delay")?;
+        let made = match flag(input, "made")? {
+            true => Some(read_made(input)?),
+            false => None,
+        };
         *slot = Some(Slot {
             name,
             playing,
-            ready: flag(input, "ready")?,
-            delay_ms: input.u16("delay")?,
+            ready,
+            delay_ms,
+            made,
+            refused: flag(input, "refused")?,
         });
     }
     Ok(Lobby {

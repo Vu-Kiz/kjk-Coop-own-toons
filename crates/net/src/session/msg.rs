@@ -37,6 +37,8 @@
 //!  19 Start      (host to client: the game is starting; the welcome
 //!                follows once the host's world is loaded)
 //!  20 Closed     reason text       (host to client: the lobby ended)
+//!  21 Character  made              (client to host: the character the
+//!                player made to play as their own, `lobby`'s made)
 //! request   = game text, module text, arrival text, seats u8, players u8
 //! payload   = since varint, every u8, varint(len) codec frame,
 //!             seats varint, (seat u8, command)*    seats rising
@@ -93,6 +95,7 @@ const CHOOSE: u8 = 17;
 const READY: u8 = 18;
 const START: u8 = 19;
 const CLOSED: u8 = 20;
+const CHARACTER: u8 = 21;
 
 /// Bytes of a save copy in one `SaveCopy` message. A connection sends a
 /// part only when nothing else of its reliable channel is in flight, so a
@@ -305,6 +308,8 @@ pub enum Message<'a> {
     Start,
     /// The lobby ended, with the reason a player reads.
     Closed(String),
+    /// The character the player made to play as their own character.
+    Character(Box<::session::lobby::Made>),
 }
 
 impl Message<'_> {
@@ -413,6 +418,10 @@ impl Message<'_> {
             Message::Closed(reason) => {
                 out.push(CLOSED);
                 put_text(out, reason);
+            }
+            Message::Character(made) => {
+                out.push(CHARACTER);
+                super::lobby::put_made(out, made);
             }
         }
     }
@@ -538,6 +547,7 @@ impl Message<'_> {
             READY => Message::Ready(input.u8("ready")? != 0),
             START => Message::Start,
             CLOSED => Message::Closed(input.text("reason")?),
+            CHARACTER => Message::Character(Box::new(super::lobby::read_made(&mut input)?)),
             got => {
                 return Err(WireError::Kind {
                     what: "message",

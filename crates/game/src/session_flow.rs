@@ -283,6 +283,7 @@ fn solo_options(stage: &str) -> Result<play::Options<'_>, String> {
         inexact: None,
         story: None,
         made: None,
+        guests_made: &[],
         profile: None,
     })
 }
@@ -443,10 +444,14 @@ fn prepare(intent: SessionIntent, player: bool) -> Receiver<Progress> {
 
 /// The host's lobby started: the world of `save` (none: a new game of
 /// `game`, made as `character`) loads with `seats` seats on a thread of its
-/// own, its players kept on `net`.
+/// own, its players kept on `net`. `guests_made` are the characters guests
+/// made to play as their own, by seat.
 pub(crate) fn host_from_lobby(
     save: Option<sim::Save>,
-    character: Option<ui::intent::CharacterDesc>,
+    (character, guests_made): (
+        Option<ui::intent::CharacterDesc>,
+        Vec<(u8, ui::intent::CharacterDesc)>,
+    ),
     (game, (guests, seats)): (vfs::Game, (sim::Guests, u8)),
     port: u16,
     net: crate::solo::OpenNet,
@@ -479,6 +484,7 @@ pub(crate) fn host_from_lobby(
                     party: crate::ByHandParty::default(),
                     password: None,
                     made: character.as_ref(),
+                    guests_made: &guests_made,
                     steam: true,
                     status: &status,
                     lobby: Some(net),

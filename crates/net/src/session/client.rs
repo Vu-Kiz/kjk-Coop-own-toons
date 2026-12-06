@@ -1440,8 +1440,15 @@ impl Client {
             | Message::Resync
             | Message::Action(_)
             | Message::Choose { .. }
-            | Message::Ready(_) => {}
+            | Message::Ready(_)
+            | Message::Character(_) => {}
         }
+    }
+
+    /// Sends the host's lobby the character this player made to play as
+    /// their own character.
+    pub fn character(&mut self, made: ::session::lobby::Made) {
+        self.send_lobby(&Message::Character(Box::new(made)));
     }
 
     /// Asks the host's lobby for `pick`, the story's character or a

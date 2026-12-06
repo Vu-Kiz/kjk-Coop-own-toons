@@ -62,8 +62,11 @@ pub const MAGIC: [u8; 4] = *b"KJKN";
 /// (`Lobby::cheats`). 15: the lobby says whether players roll for replies
 /// and how long they have to lock in (`Lobby::roll_replies`,
 /// `Lobby::lock_in_ms`), a seat may pass on a roll (`Pick::Pass`, dialog
-/// pick kind 4), and a client's credentials carry its install ID
-/// (`Credentials::install`).
+/// pick kind 4), a client's credentials carry its install ID
+/// (`Credentials::install`), the lobby says whether guests play their own
+/// characters (`Lobby::own_characters`, playing code 3), each lobby slot
+/// carries the character its guest made (`Slot::made`), and a guest sends
+/// that character to the host (`Character`, message 21).
 pub const PROTOCOL_VERSION: u16 = 15;
 /// The protocol generation in every session packet's kind byte (high
 /// nibble). Never 4: see the module docs.

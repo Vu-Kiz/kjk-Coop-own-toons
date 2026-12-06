@@ -278,8 +278,23 @@ impl Room {
 /// Each message read back as it was written.
 fn round_trips(probes: &mut Probes) {
     let lobby = Box::new(usual(2));
+    // A lobby where a guest made their own character.
+    let mut own = usual(2);
+    own.set_own_characters(true);
+    own.set_made(2, ::session::lobby::probes::made("Revan"));
     let messages = [
         ("lobby", Message::Lobby { slot: 2, lobby }),
+        (
+            "lobby with a guest's own character",
+            Message::Lobby {
+                slot: 1,
+                lobby: Box::new(own),
+            },
+        ),
+        (
+            "a guest's own character",
+            Message::Character(Box::new(::session::lobby::probes::made("Revan"))),
+        ),
         (
             "choose a companion",
             Message::Choose {
@@ -309,6 +324,34 @@ fn round_trips(probes: &mut Probes) {
             format!("{} bytes", bytes.len()),
         );
     }
+}
+
+/// A guest joins and sends a character they made to play as their own.
+fn own_character(probes: &mut Probes) {
+    let mut room = Room::new();
+    let guest = room.join("Mia", BUILD);
+    room.pump(20);
+    let mut lobby = usual(1);
+    lobby.set_own_characters(true);
+    room.server().send_lobby(&lobby);
+    room.pump(10);
+    let made = ::session::lobby::probes::made("Revan");
+    room.guests[guest].1.character(made.clone());
+    let before = room.events.len();
+    room.pump(10);
+    let characters: Vec<&ServerEvent> = (room.events[before..].iter())
+        .filter(|event| matches!(event, ServerEvent::LobbyCharacter { .. }))
+        .collect();
+    probes.check(
+        "lobby: a guest's character reaches the host",
+        "the character a guest made reaches the host as an event from the guest's slot",
+        characters
+            == [&ServerEvent::LobbyCharacter {
+                slot: 1,
+                made: Box::new(made),
+            }],
+        format!("{characters:?}"),
+    );
 }
 
 /// Two guests join, choose and mark Ready, and the host starts the game.
@@ -723,6 +766,7 @@ pub fn probes() -> Probes {
     let mut probes = Probes::default();
     round_trips(&mut probes);
     gathering(&mut probes);
+    own_character(&mut probes);
     leaving(&mut probes);
     closing(&mut probes);
     arriving(&mut probes);

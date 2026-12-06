@@ -326,6 +326,9 @@ pub enum LobbyIntent {
     /// The host lets guests play their own characters (`true`), or the
     /// party's companions.
     OwnCharacters(bool),
+    /// A guest finished character creation with this character, for the
+    /// host to check and take.
+    Character(CharacterDesc),
     /// The host sets who may use console commands that change the game,
     /// by its settings value (`screens::options::CHEAT_RULES`).
     Cheats(String),

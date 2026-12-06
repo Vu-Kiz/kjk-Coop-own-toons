@@ -50,7 +50,7 @@ use fmt_odyssey::gui::{Control, Gui};
 use rules::progression::creation::{HIGHEST, LOWEST, POINTS, RAISE_COST};
 
 use crate::edit::EditBox;
-use crate::intent::{CharacterDesc, GameAction, Intent, SessionIntent};
+use crate::intent::{CharacterDesc, GameAction, Intent, LobbyIntent, SessionIntent};
 use crate::paint::{Cell, CellLook, ControlState, Look};
 use crate::screen::{Grow, Screen, ScreenId, grown_extent};
 use crate::screens::tab::{enabled, hidden, image, shown, signed, skin_line, text, told};
@@ -225,7 +225,8 @@ const LEVEL_POINTS: u8 = 1;
 /// "Level Up", the pickers' title levelling up (the same strref in both
 /// games' talk tables).
 const LEVEL_UP_TITLE: u32 = 1071;
-const NAME_LONGEST: usize = 18;
+/// The most letters a character's name has.
+pub const NAME_LONGEST: usize = 18;
 /// The most letters Random gives a first or last name.
 const NAME_LETTERS: usize = 8;
 const QUICK: [Step; 3] = [Step::Portrait, Step::Name, Step::Play];
@@ -294,6 +295,9 @@ enum Then {
         who: u32,
         level: u8,
     },
+    /// A guest's own character for the co-op lobby, which goes back to the
+    /// lobby when it is made.
+    Lobby,
 }
 
 pub struct Chargen {
@@ -404,6 +408,7 @@ impl Chargen {
         }
         let then = match words[..] {
             ["solo"] => Then::Solo,
+            ["lobby"] => Then::Lobby,
             ["host", seats, port] => Then::Host {
                 seats: seats.parse().ok()?,
                 port: port.parse().ok()?,
@@ -946,6 +951,13 @@ impl Chargen {
             out.push(Intent::Close);
             return;
         }
+        // A guest's character goes back to the lobby, which sends it to the
+        // host.
+        if step == Step::Play && self.then == Then::Lobby {
+            out.push(Intent::Lobby(LobbyIntent::Character(self.made(vm))));
+            out.push(Intent::Close);
+            return;
+        }
         if step == Step::Play {
             out.push(self.session(vm).map_or(Intent::Close, Intent::Session));
             return;
@@ -1015,15 +1027,7 @@ impl Chargen {
 
     /// The game to start as the character made; none levelling up.
     fn session(&self, vm: &ViewModel) -> Option<SessionIntent> {
-        let character = Some(CharacterDesc {
-            class: self.class,
-            female: self.female,
-            portrait: self.portrait(vm).unwrap_or(String::new()),
-            abilities: self.choices.abilities,
-            skills: self.choices.skills,
-            name: self.choices.name.as_str().to_string(),
-            feats: self.choices.feats.clone(),
-        });
+        let character = Some(self.made(vm));
         Some(match self.then {
             Then::Solo => SessionIntent::Solo {
                 save: None,
@@ -1037,8 +1041,21 @@ impl Chargen {
                 character,
                 campaign: self.campaign,
             },
-            Then::LevelUp { .. } => return None,
+            Then::LevelUp { .. } | Then::Lobby => return None,
         })
+    }
+
+    /// The character made.
+    fn made(&self, vm: &ViewModel) -> CharacterDesc {
+        CharacterDesc {
+            class: self.class,
+            female: self.female,
+            portrait: self.portrait(vm).unwrap_or(String::new()),
+            abilities: self.choices.abilities,
+            skills: self.choices.skills,
+            name: self.choices.name.as_str().to_string(),
+            feats: self.choices.feats.clone(),
+        }
     }
 
     fn back_out(&mut self, out: &mut Vec<Intent>) {

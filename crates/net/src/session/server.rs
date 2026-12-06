@@ -224,6 +224,12 @@ pub enum ServerEvent {
     },
     /// The player in lobby slot `slot` set their Ready mark.
     LobbyReady { slot: usize, on: bool },
+    /// The player in lobby slot `slot` made `made` to play as their own
+    /// character. The host's game checks it before the lobby takes it.
+    LobbyCharacter {
+        slot: usize,
+        made: Box<::session::lobby::Made>,
+    },
     /// A connection in this process moved from seat `from` to seat `to`:
     /// the host's own player took the first seat, which its player left
     /// (`Server::begin` gave the host another seat, and nobody keeps the
@@ -1387,6 +1393,11 @@ impl Server {
             Message::Ready(on) if lobby == Some(Lobby::Gathering) => {
                 let slot = usize::from(connection.seat.0);
                 self.events.push_back(ServerEvent::LobbyReady { slot, on });
+            }
+            Message::Character(made) if lobby == Some(Lobby::Gathering) => {
+                let slot = usize::from(connection.seat.0);
+                self.events
+                    .push_back(ServerEvent::LobbyCharacter { slot, made });
             }
             // Actions name objects by their index in the module: only a
             // player who holds this epoch's world acts on it, and none while

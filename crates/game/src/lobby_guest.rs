@@ -128,7 +128,7 @@ pub(crate) fn ended() {
 }
 
 /// What this player chose, as the join thread sends it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Chosen {
     /// The story's character or a companion, and whether another player
     /// plays them (the two swap).
@@ -137,7 +137,37 @@ pub(crate) enum Chosen {
         swap: bool,
     },
     Ready(bool),
+    /// The character this player made to play as their own.
+    Character(Box<session::lobby::Made>),
     Leave,
+}
+
+/// A character made in character creation, as the lobby sends it. The host
+/// fills in the class's name.
+pub(crate) fn made_of(desc: &ui::intent::CharacterDesc) -> session::lobby::Made {
+    session::lobby::Made {
+        class: desc.class,
+        female: desc.female,
+        portrait: desc.portrait.clone(),
+        abilities: desc.abilities,
+        skills: desc.skills,
+        name: desc.name.clone(),
+        feats: desc.feats.clone(),
+        class_name: Vec::new(),
+    }
+}
+
+/// A character the lobby took, as the world makes it.
+pub(crate) fn desc_of(made: &session::lobby::Made) -> ui::intent::CharacterDesc {
+    ui::intent::CharacterDesc {
+        class: made.class,
+        female: made.female,
+        portrait: made.portrait.clone(),
+        abilities: made.abilities,
+        skills: made.skills,
+        name: made.name.clone(),
+        feats: made.feats.clone(),
+    }
 }
 
 /// The lobby's pick for the screen's.
@@ -177,6 +207,7 @@ pub(crate) fn chosen() -> Vec<Chosen> {
                 })
             }
             LobbyIntent::Ready(on) => Some(Chosen::Ready(on)),
+            LobbyIntent::Character(desc) => Some(Chosen::Character(Box::new(made_of(&desc)))),
             LobbyIntent::Leave => Some(Chosen::Leave),
             _ => None,
         })

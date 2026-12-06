@@ -396,8 +396,17 @@ impl Lobby {
             "BTN_ROLLS" => strings::ROLL_REPLIES_HELP.to_string(),
             "BTN_GUESTS" => strings::GUESTS_HELP.to_string(),
             "BTN_CHEATS" => strings::CHEATS_HELP.to_string(),
+            "BTN_ACCEPT" if lobby.makes_own && lobby.made_refused => {
+                strings::LOBBY_CHARACTER_REFUSED.to_string()
+            }
+            "BTN_ACCEPT" if lobby.makes_own => strings::LOBBY_CREATE_HELP.to_string(),
             tag => match index(tag, "BTN_NPC").and_then(|at| entry(lobby, at)) {
                 Some(entry) => Lobby::told_of(lobby, entry),
+                // A guest whose character the host refused reads why
+                // wherever nothing else is described.
+                None if lobby.makes_own && lobby.made_refused => {
+                    strings::LOBBY_CHARACTER_REFUSED.to_string()
+                }
                 None => return ControlState::default(),
             },
         };
@@ -699,6 +708,10 @@ impl Screen for Lobby {
             "BTN_BACK" => text(strings::LOBBY_LEAVE),
             "BTN_INVITE" if lobby.host && lobby.steam => text(strings::LOBBY_INVITE),
             "BTN_ACCEPT" if lobby.host => text(strings::LOBBY_CHANGE_SAVE),
+            "BTN_ACCEPT" if lobby.makes_own && lobby.made_own => {
+                text(strings::LOBBY_CHANGE_CHARACTER)
+            }
+            "BTN_ACCEPT" if lobby.makes_own => text(strings::LOBBY_CREATE_CHARACTER),
             "BTN_DONE" if lobby.host => text(strings::LOBBY_START),
             "BTN_DONE" => ControlState {
                 selected: ready,
@@ -722,6 +735,16 @@ impl Screen for Lobby {
                 Some(LobbyIntent::Ready(!ready))
             }
             "BTN_ACCEPT" if host => Some(LobbyIntent::ChangeSave),
+            // Character creation opens on the data of the host's game.
+            // When it is made, it goes back to the lobby
+            // (`LobbyIntent::Character`).
+            "BTN_ACCEPT" if lobby.makes_own => {
+                let game = (lobby.save.as_ref())
+                    .and_then(|save| save.game)
+                    .unwrap_or(vfs::Game::Kotor1);
+                out.extend(super::campaign::begin(game, "lobby"));
+                return;
+            }
             "BTN_INVITE" if host && lobby.steam => Some(LobbyIntent::Invite),
             "BTN_SABER" if host => next(super::options::SABER_RULES, &lobby.saber_rules)
                 .map(|rules| LobbyIntent::SaberRules(rules.into())),

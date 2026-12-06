@@ -69,6 +69,73 @@ pub struct LobbyHost {
     changing: Option<Mutex<Receiver<Result<Chosen, String>>>>,
     /// Why the last save chosen was refused, for the feedback line.
     notice: Option<String>,
+    /// The class tables and the player portraits of the game the lobby
+    /// plays, read the first time a guest sends a character
+    /// (`check_made`).
+    made_rules: Option<MadeRules>,
+}
+
+/// What the host checks a guest's character against: the game it is of,
+/// that game's class tables, its player portraits, and each class's name in
+/// the game's text.
+struct MadeRules {
+    game: Install,
+    classes: sim::levels::Classes,
+    portraits: session::portraits::Portraits,
+    class_names: Vec<Vec<u8>>,
+}
+
+impl MadeRules {
+    /// The rules of `game`'s install.
+    fn read(game: Install) -> Result<MadeRules, String> {
+        let mut assets = ui::assets::GuiAssets::open(&crate::discover(), game)?;
+        let resolver = assets.resolver();
+        let classes = session::classes::classes(&crate::viewer::ResolverSource(resolver));
+        let portraits =
+            session::portraits::Portraits::read(&crate::modules::ResolverSource(resolver))
+                .ok_or("portraits.2da: not read")?;
+        let class_names = (0..classes.classes.len())
+            .map(|row| assets.cell_text("classes", row, "name").unwrap_or(Vec::new()))
+            .collect();
+        Ok(MadeRules {
+            game,
+            classes,
+            portraits,
+            class_names,
+        })
+    }
+
+    /// `made` as the lobby keeps it, with its class's name filled in, when
+    /// the game's character creation could make it. Character creation must
+    /// offer its class to its sex, its name must have 1 to
+    /// `NAME_LONGEST` letters, its portrait must be a player's, and its
+    /// scores, skill ranks and feats must be what the class's first level
+    /// allows (`sim::creation::sheet`).
+    fn check(&self, made: &session::lobby::Made) -> Result<session::lobby::Made, String> {
+        let offered = ui::screens::chargen::offer_of(self.game)
+            .iter()
+            .any(|offer| offer.row == made.class && offer.female == made.female);
+        if !offered {
+            return Err(format!("class {} is not offered", made.class));
+        }
+        let letters = made.name.trim().chars().count();
+        if letters == 0 || letters > ui::screens::chargen::NAME_LONGEST {
+            return Err(format!("the name has {letters} letters"));
+        }
+        let desc = crate::lobby_guest::desc_of(made);
+        // The seat does not change what is checked.
+        let creation = crate::persona::creation(&self.portraits, sim::Seat(1), &desc)
+            .ok_or(format!("portrait {} is not a player's", made.portrait))?;
+        sim::creation::sheet(&self.classes, &creation, 0)
+            .map_err(|refused| format!("the class's first level refuses it: {refused:?}"))?;
+        let class_name = (self.class_names.get(usize::from(made.class)))
+            .cloned()
+            .unwrap_or(Vec::new());
+        Ok(session::lobby::Made {
+            class_name,
+            ..made.clone()
+        })
+    }
 }
 
 /// The game a save is of: its meta's word, else the game of the module it
@@ -391,6 +458,7 @@ pub fn open(
         sent: None,
         changing: None,
         notice: None,
+        made_rules: None,
     })
 }
 
@@ -479,11 +547,36 @@ impl LobbyHost {
                 info!(target: "lobby", slot, ?pick, swap, made, seats = ?self.lobby.seats(), "a player chose");
             }
             Event::LobbyReady { slot, on } => self.lobby.ready(slot, on),
+            Event::LobbyCharacter { slot, made } => {
+                let checked = self.check_made(&made);
+                let name = &made.name;
+                match checked {
+                    Ok(made) => {
+                        let taken = self.lobby.set_made(slot, made);
+                        info!(target: "lobby", slot, name, taken, "a guest made their own character");
+                    }
+                    Err(why) => {
+                        warn!(target: "lobby", slot, name, %why, "a guest's character was refused");
+                        self.lobby.refuse_made(slot);
+                    }
+                }
+            }
             Event::Refused { peer, refusal } => {
                 info!(target: "lobby", ?peer, %refusal, "a player was refused");
             }
             _ => {}
         }
+    }
+
+    /// A guest's character checked against the rules of the game the lobby
+    /// plays (`MadeRules::check`). The rules are read once per game.
+    fn check_made(&mut self, made: &session::lobby::Made) -> Result<session::lobby::Made, String> {
+        let game = self.chosen.game;
+        if self.made_rules.as_ref().is_none_or(|rules| rules.game != game) {
+            self.made_rules = Some(MadeRules::read(game)?);
+        }
+        let rules = self.made_rules.as_ref().ok_or("no rules read")?;
+        rules.check(made)
     }
 
     /// Sends the lobby to the guests when it changed since it was last sent.
@@ -674,12 +767,20 @@ pub fn view(lobby: &Lobby, own_slot: usize) -> LobbyView {
                 None,
                 true,
             ),
-            Playing::Own => (
-                ui::strings::bytes(ui::strings::LOBBY_OWN_CHARACTER),
-                Vec::new(),
-                None,
-                false,
-            ),
+            Playing::Own => match &place.made {
+                Some(made) => (
+                    fmt_odyssey::code_page_bytes(&made.name),
+                    self::class_level(&made.class_name, 1),
+                    Some(made.portrait.clone()),
+                    false,
+                ),
+                None => (
+                    ui::strings::bytes(ui::strings::LOBBY_OWN_CHARACTER),
+                    Vec::new(),
+                    None,
+                    false,
+                ),
+            },
         };
         Some(LobbySlotView {
             player: place.name.clone(),
@@ -717,6 +818,13 @@ pub fn view(lobby: &Lobby, own_slot: usize) -> LobbyView {
         roll_replies: lobby.roll_replies,
         lock_in_ms: lobby.lock_in_ms,
         own_characters: lobby.own_characters,
+        makes_own: own_slot > 0 && lobby.playing(own_slot) == Some(Playing::Own),
+        made_own: (lobby.slots.get(own_slot))
+            .and_then(Option::as_ref)
+            .is_some_and(|slot| slot.made.is_some()),
+        made_refused: (lobby.slots.get(own_slot))
+            .and_then(Option::as_ref)
+            .is_some_and(|slot| slot.refused),
         cheats: crate::console_view::rule_key(lobby.cheats).to_string(),
         hero,
         companions,
@@ -781,6 +889,8 @@ fn apply(host: &mut LobbyHost, intent: &LobbyIntent, intents: &mut Vec<Intent>) 
                 key.clone(),
             ));
         }
+        // The host plays the main character, never a character of their own.
+        LobbyIntent::Character(_) => {}
         LobbyIntent::Invite => {
             if let Some(net) = &host.net {
                 net.invite();
@@ -922,9 +1032,13 @@ fn start(world: &mut World, mut host: LobbyHost) {
         let mut ui = world.resource_mut::<Ui>();
         ui.vm.lobby = None;
     }
+    // The characters the guests who play their own made, by seat.
+    let guests_made = (host.lobby.made_by_seat().iter())
+        .map(|(seat, made)| (*seat, crate::lobby_guest::desc_of(made)))
+        .collect();
     let job = crate::session_flow::host_from_lobby(
         save,
-        chosen.character.clone(),
+        (chosen.character.clone(), guests_made),
         (chosen.game, guests_of(&host.lobby)),
         host.port,
         net,

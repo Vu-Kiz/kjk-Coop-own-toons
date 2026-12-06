@@ -444,6 +444,7 @@ fn send_chosen(client: &mut Client) -> Option<Attempt> {
         match chosen {
             Chosen::Pick { pick, swap } => client.choose(pick, swap),
             Chosen::Ready(on) => client.ready(on),
+            Chosen::Character(made) => client.character(*made),
             Chosen::Leave => {
                 client.leave(crate::solo::now(), net::handshake::Refusal::Left);
                 return Some(Attempt::Failed(crate::lobby_guest::LEFT.to_string()));
