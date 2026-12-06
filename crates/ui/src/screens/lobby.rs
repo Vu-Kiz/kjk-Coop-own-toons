@@ -112,11 +112,12 @@ const SETTINGS: [&str; 6] = [
     "BTN_ROLLS",
     "BTN_CHEATS",
 ];
-const SETTINGS_TOP: i32 = 236;
-const SETTINGS_PITCH: i32 = 20;
-/// Each setting row's height: its pitch, so six rows end above the host's
-/// address.
-const SETTINGS_HEIGHT: i32 = 20;
+const SETTINGS_TOP: i32 = 235;
+const SETTINGS_PITCH: i32 = 19;
+/// Each setting row's height. It is 2 units less than the pitch, so a small
+/// gap separates the rows. Six rows end at 347, inside the Game panel, which
+/// ends at 352.
+const SETTINGS_HEIGHT: i32 = 17;
 /// The bottom row's buttons: tag, left, width.
 const BUTTONS: [(&str, i32, i32); 4] = [
     ("BTN_BACK", 75, 120),
