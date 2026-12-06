@@ -564,13 +564,22 @@ pub fn started(save: &sim::Save, lobby: &Lobby) -> Result<sim::Save, String> {
     Ok(save)
 }
 
-/// What the world's guests play when `lobby` starts: a body each where the
-/// host lets guests play their own characters, else the party's
-/// companions.
-pub fn guests_of(lobby: &Lobby) -> sim::Guests {
+/// What the world's guests play when `lobby` starts, and how many seats the
+/// world has. Where the host lets guests play their own characters, each
+/// seat gets a body of its own. The world then has one seat for each player
+/// in the lobby, so that no body stands there without a player. Otherwise the
+/// guests play the party's companions, and the world has all the lobby's
+/// seats.
+pub fn guests_of(lobby: &Lobby) -> (sim::Guests, u8) {
     match lobby.own_characters {
-        true => sim::Guests::Avatars,
-        false => sim::Guests::Companions,
+        true => {
+            let last = (seat_slots(lobby).into_iter())
+                .map(|(_, seat)| seat.0)
+                .max()
+                .unwrap_or(0);
+            (sim::Guests::Avatars, last.saturating_add(1))
+        }
+        false => (sim::Guests::Companions, session::lobby::SLOTS as u8),
     }
 }
 
@@ -884,7 +893,7 @@ fn leave(world: &mut World, mut host: LobbyHost) {
 }
 
 /// Start: the guests are told, the lobby's settings are fixed, and the
-/// world loads with three seats on the session's thread.
+/// world loads on the session's thread with the seats `guests_of` gives.
 fn start(world: &mut World, mut host: LobbyHost) {
     let Some(mut net) = host.net.take() else {
         return;
