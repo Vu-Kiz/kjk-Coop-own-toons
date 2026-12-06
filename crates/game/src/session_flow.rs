@@ -560,12 +560,12 @@ fn prepare(intent: SessionIntent, player: bool, context: RunContext) -> Receiver
 }
 
 /// The host's lobby started: the world of `save` (none: a new game of
-/// `game`, made as `character`) loads with the lobby's three seats on a
-/// thread of its own, its players kept on `net`.
+/// `game`, made as `character`) loads with `seats` seats on a thread of its
+/// own, its players kept on `net`.
 pub(crate) fn host_from_lobby(
     save: Option<sim::Save>,
     character: Option<ui::intent::CharacterDesc>,
-    (game, guests): (vfs::Game, sim::Guests),
+    (game, (guests, seats)): (vfs::Game, (sim::Guests, u8)),
     port: u16,
     net: crate::solo::OpenNet,
     context: RunContext,
@@ -588,7 +588,7 @@ pub(crate) fn host_from_lobby(
                 crate::HostSpec {
                     stage: new_game(Some(game)),
                     arrive: None,
-                    seats: session::lobby::SLOTS as u8,
+                    seats,
                     guests,
                     address: std::net::SocketAddr::new(
                         std::net::Ipv6Addr::UNSPECIFIED.into(),
