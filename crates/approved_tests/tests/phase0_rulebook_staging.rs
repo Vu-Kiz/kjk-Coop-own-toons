@@ -706,6 +706,7 @@ fn net_client_handshake_and_prediction_with_runtime_rulebook() {
         build: format!("phase0-net-test:rules-{:016x}", book.handshake_edition()),
         games: Vec::new(),
         name: name.to_string(),
+        install: 0,
         reconnect: None,
     };
 
@@ -1341,6 +1342,7 @@ fn vfs_profile_world_data_coop_fingerprint() {
             groups: world.groups.clone(),
         }],
         name: name.to_string(),
+        install: 0,
         reconnect: None,
     };
 

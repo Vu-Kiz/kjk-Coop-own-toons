@@ -9887,6 +9887,7 @@ fn stance_sets_coop() {
             .into_iter()
             .collect(),
         name: "player".to_string(),
+        install: 0,
         reconnect: None,
     };
     let refused = Err(Refusal::GameData {

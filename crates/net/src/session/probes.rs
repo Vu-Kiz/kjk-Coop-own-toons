@@ -364,6 +364,7 @@ fn credentials(name: &str) -> Credentials {
         build: "session-probe".to_string(),
         games: Vec::new(),
         name: name.to_string(),
+        install: 0,
         reconnect: None,
     }
 }

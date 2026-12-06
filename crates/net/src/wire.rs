@@ -59,8 +59,12 @@ pub const MAGIC: [u8; 4] = *b"KJKN";
 /// LZ4 hot/cold encoding, and seats send conversation picks reliably as
 /// `Action::DialogPick` (wire tag 74). 14: a seat may send console cheat
 /// orders (`Action::Cheat`, wire tag 75), and the lobby says who may cheat
-/// (`Lobby::cheats`).
-pub const PROTOCOL_VERSION: u16 = 14;
+/// (`Lobby::cheats`). 15: the lobby says whether players roll for replies
+/// and how long they have to lock in (`Lobby::roll_replies`,
+/// `Lobby::lock_in_ms`), a seat may pass on a roll (`Pick::Pass`, dialog
+/// pick kind 4), and a client's credentials carry its install ID
+/// (`Credentials::install`).
+pub const PROTOCOL_VERSION: u16 = 15;
 /// The protocol generation in every session packet's kind byte (high
 /// nibble). Never 4: see the module docs.
 pub const GENERATION: u8 = 1;
@@ -681,6 +685,10 @@ pub struct Credentials {
     pub games: Vec<GameFingerprint>,
     /// The player's name.
     pub name: String,
+    /// The player's install ID: the random number their game made once and
+    /// keeps in its settings (the host id, `settings::host_id`), 0 for
+    /// none. A host knows a returning player's own character by it.
+    pub install: u64,
     /// The token of a seat to take back after a drop.
     pub reconnect: Option<u64>,
 }
@@ -711,6 +719,7 @@ impl Credentials {
         }
         put_text(out, &self.build);
         put_text(out, &self.name);
+        put_u64(out, self.install);
         match self.reconnect {
             Some(token) => {
                 out.push(1);
@@ -735,6 +744,7 @@ impl Credentials {
     pub fn decode(input: &mut Reader<'_>) -> Result<Credentials, WireError> {
         let build = input.text("build")?;
         let name = input.text("name")?;
+        let install = input.u64("install ID")?;
         let reconnect = match input.u8("reconnect flag")? {
             0 => None,
             1 => Some(input.u64("reconnect token")?),
@@ -764,6 +774,7 @@ impl Credentials {
             build,
             games,
             name,
+            install,
             reconnect,
         })
     }

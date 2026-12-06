@@ -842,6 +842,9 @@ fn host_credentials() -> Credentials {
                 .collect(),
         }],
         name: "host".to_string(),
+        // An install ID with every byte different, so the handshake's
+        // round trip shows each byte kept in its place.
+        install: 0x0123_4567_89ab_cdef,
         reconnect: None,
     }
 }

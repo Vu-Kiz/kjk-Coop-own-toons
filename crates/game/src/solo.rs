@@ -377,6 +377,7 @@ pub fn credentials_with_rules(
         ),
         games,
         name: name.to_string(),
+        install: crate::settings::Settings::load().install_id(),
         reconnect: None,
     }
 }

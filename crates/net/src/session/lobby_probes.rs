@@ -26,6 +26,7 @@ fn credentials(name: &str, build: &str) -> Credentials {
         build: build.to_string(),
         games: Vec::new(),
         name: name.to_string(),
+        install: 0,
         reconnect: None,
     }
 }
