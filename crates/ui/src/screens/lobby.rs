@@ -285,6 +285,21 @@ fn next<'a>(values: &[(&'a str, &'a str)], now: &str) -> Option<&'a str> {
     values.get(next).map(|(value, _)| *value)
 }
 
+/// What "Roll for replies" becomes when the host presses it: off goes to
+/// the first lock-in time of `dialogue.coop.lock_in_choices_ms`, each time
+/// to the next, and the last back to off (`None`). A time not among the
+/// choices goes to the first.
+fn next_rolls(lobby: &LobbyView) -> Option<u64> {
+    let choices = rules::dialogue::coop::LOCK_IN_CHOICES_MS;
+    if !lobby.roll_replies {
+        return choices.first().copied();
+    }
+    match choices.iter().position(|ms| *ms == lobby.lock_in_ms) {
+        Some(at) => choices.get(at + 1).copied(),
+        None => choices.first().copied(),
+    }
+}
+
 fn named<'a>(values: &[(&'a str, &'a str)], value: &str) -> &'a str {
     (values.iter())
         .find(|(of, _)| *of == value)
@@ -648,10 +663,9 @@ impl Screen for Lobby {
             "BTN_ROLLS" => Lobby::setting(
                 lobby,
                 match lobby.roll_replies {
-                    true => strings::ROLL_REPLIES_ON,
-                    false => strings::ROLL_REPLIES_OFF,
-                }
-                .to_string(),
+                    true => strings::roll_replies_on(lobby.lock_in_ms),
+                    false => strings::ROLL_REPLIES_OFF.to_string(),
+                },
             ),
             "BTN_CHEATS" => Lobby::setting(
                 lobby,
@@ -695,7 +709,7 @@ impl Screen for Lobby {
             "BTN_COLLISION" if host => next(super::options::COLLISIONS, &lobby.collision)
                 .map(|mode| LobbyIntent::Collision(mode.into())),
             "BTN_REPLIES" if host => Some(LobbyIntent::ShowReplies(!lobby.show_replies)),
-            "BTN_ROLLS" if host => Some(LobbyIntent::RollReplies(!lobby.roll_replies)),
+            "BTN_ROLLS" if host => Some(LobbyIntent::RollReplies(next_rolls(lobby))),
             "BTN_CHEATS" if host => next(super::options::CHEAT_RULES, &lobby.cheats)
                 .map(|rule| LobbyIntent::Cheats(rule.into())),
             tag => (index(tag, "BTN_NPC").and_then(|at| entry(lobby, at)))

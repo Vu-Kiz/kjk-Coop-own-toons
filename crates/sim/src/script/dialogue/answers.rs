@@ -196,7 +196,12 @@ impl Step<'_> {
             // Where the players roll for these replies, the lock-in time
             // starts as they appear (`rolls`).
             if self.rolls_apply(at) {
-                let until_ms = self.view.now_ms + self.book.dialogue.coop.lock_in_ms;
+                let chosen = self.state.talk.lock_in_ms;
+                let lock_in_ms = match chosen {
+                    0 => self.book.dialogue.coop.lock_in_ms,
+                    chosen => chosen,
+                };
+                let until_ms = self.view.now_ms + lock_in_ms;
                 self.state.talk.conversations[at].lock_until_ms = until_ms;
             }
         }

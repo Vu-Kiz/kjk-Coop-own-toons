@@ -453,6 +453,7 @@ pub fn lobby_of(chosen: &Chosen) -> Lobby {
     let mut lobby = Lobby::new(host_name(), saber_rules, settings.collision());
     lobby.show_replies = settings.on(ui::screens::options::SHOW_REPLIES);
     lobby.roll_replies = settings.on(ui::screens::options::ROLL_REPLIES);
+    lobby.lock_in_ms = crate::settings::lock_in_ms(&settings);
     lobby.cheats = crate::console_view::coop_rule(Some(&settings));
     lobby.reset(
         chosen.summary.clone(),
@@ -743,6 +744,7 @@ pub fn view(lobby: &Lobby, own_slot: usize) -> LobbyView {
         collision: collision_key(lobby.collision),
         show_replies: lobby.show_replies,
         roll_replies: lobby.roll_replies,
+        lock_in_ms: lobby.lock_in_ms,
         cheats: crate::console_view::rule_key(lobby.cheats).to_string(),
         hero,
         companions,
@@ -779,12 +781,19 @@ fn apply(host: &mut LobbyHost, intent: &LobbyIntent, intents: &mut Vec<Intent>) 
                 on.to_string(),
             ));
         }
-        LobbyIntent::RollReplies(on) => {
-            host.lobby.roll_replies = *on;
+        LobbyIntent::RollReplies(rolls) => {
+            host.lobby.roll_replies = rolls.is_some();
             intents.push(Intent::Setting(
                 ui::screens::options::ROLL_REPLIES.into(),
-                on.to_string(),
+                rolls.is_some().to_string(),
             ));
+            if let Some(ms) = rolls {
+                host.lobby.lock_in_ms = *ms;
+                intents.push(Intent::Setting(
+                    ui::screens::options::LOCK_IN.into(),
+                    ms.to_string(),
+                ));
+            }
         }
         LobbyIntent::Cheats(key) => {
             host.lobby.cheats = crate::console_view::rule_named(key);

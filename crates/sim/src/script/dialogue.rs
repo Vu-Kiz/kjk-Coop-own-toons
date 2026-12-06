@@ -193,7 +193,7 @@ pub struct Conversation {
     /// are offered the first one's, and the reply said's; a default (0)
     /// resolved from `DEFAULT_ANGLES`.
     pub angle: u8,
-    /// The place in `DEFAULT_ANGLES` (−1 before the first entry, which
+    /// The place in `DEFAULT_ANGLES` (âˆ’1 before the first entry, which
     /// sets it from the DLG's name, `angle_walk`), the step it moves by and
     /// whether it walks forward; whether a reply set has been offered (the
     /// first set's defaults take 2, as the first entry's does).
@@ -206,7 +206,7 @@ pub struct Conversation {
     /// longer than the conversation): an entry by its index, a reply as
     /// `REPLY_ANGLE | index`.
     pub angles: Vec<(u16, u8)>,
-    /// TSL's alien speech: the place in `VOICE_VARIANTS` (−1 before the
+    /// TSL's alien speech: the place in `VOICE_VARIANTS` (âˆ’1 before the
     /// first entry, which sets it as the angles' walk starts,
     /// `angle_walk`), moved by every entry shown; and the variant each
     /// entry with alien speech took the first time it showed, kept for when
@@ -513,6 +513,10 @@ pub struct Talk {
     /// The host turned "Roll for replies" off: the first player to answer
     /// a reply takes it, in seat order (`Step::rolls_apply`).
     pub no_rolls: bool,
+    /// The time the host chose for locking in replies (ms,
+    /// `dialogue.coop.lock_in_choices_ms`); 0 for the rulebook's
+    /// `dialogue.coop.lock_in_ms`.
+    pub lock_in_ms: u64,
     /// The player of the conversation whose script runs now
     /// (`GetPCSpeaker`; not saved: within a step).
     pub(super) running: Option<ObjectId>,
@@ -666,7 +670,7 @@ pub enum Line {
 }
 
 /// A conversation with nothing in it: no one, no angle, the default-angle
-/// table before its first default (`cursor` −1), and nothing locked.
+/// table before its first default (`cursor` âˆ’1), and nothing locked.
 impl Default for Conversation {
     fn default() -> Conversation {
         Conversation {
@@ -735,7 +739,7 @@ pub const REPLY_ANGLE: u16 = 0x8000;
 /// games' hash of the name,
 /// lowercased ([verify] the games' resref is): the sum over its characters c
 /// (signed bytes), the i-th from 0, of
-/// c·(1 + int(10^i)) in wrapping 32-bit arithmetic, a power past the range
+/// cÂ·(1 + int(10^i)) in wrapping 32-bit arithmetic, a power past the range
 /// taken as `i32::MIN` (as x86's conversion gives). The start is the hash
 /// mod 19 and the step mod 5, plus 1, both of the hash read unsigned, as
 /// the games divide; an odd hash walks forward.
@@ -1105,6 +1109,7 @@ impl Talk {
             out.string(script);
         }
         out.u8(u8::from(self.no_rolls));
+        out.u64(self.lock_in_ms);
     }
 
     pub(super) fn decode(input: &mut Reader) -> Result<Talk, DecodeError> {
@@ -1159,9 +1164,11 @@ impl Talk {
                 talk.missed_script.insert(input.u32()?, input.string()?);
             }
         }
-        // Older saves: rolls on, the lobby's default.
+        // Older saves: rolls on and the rulebook's lock-in time, the
+        // lobby's defaults.
         if input.since(crate::since::save::COOP_REPLY_ROLLS) {
             talk.no_rolls = input.u8()? != 0;
+            talk.lock_in_ms = input.u64()?;
         }
         Ok(talk)
     }
@@ -1451,7 +1458,7 @@ impl View<'_> {
     /// A conversation's PC and asker when a script names `named` as its
     /// PC during a run a use raised by `asker` (`Event::asker`): a guest's
     /// companion named stands for the host's character, the scripts' only
-    /// PC (I30 §0, R10). The use's body is the asker when the PC is the
+    /// PC (I30 Â§0, R10). The use's body is the asker when the PC is the
     /// one its use names (`pc_for`, I30 P8); a script's own start has
     /// none.
     pub(crate) fn speakers(
@@ -1763,7 +1770,7 @@ impl Step<'_> {
     /// made since); a one-liner, its owner only; one cut short, none. The
     /// dead hear nothing, as they hear no heartbeat [verify: that K1's exe
     /// skips the dead]. The Endar Spire's reinforcements, made hostile in
-    /// the conversation, attack as it ends (`k_def_endconv` →
+    /// the conversation, attack as it ends (`k_def_endconv` â†’
     /// `k_ai_master`).
     fn heard_end(&mut self, owner: ObjectId, heard: Heard) {
         let mut hearers: Vec<(bool, u32, ObjectId)> = match heard {

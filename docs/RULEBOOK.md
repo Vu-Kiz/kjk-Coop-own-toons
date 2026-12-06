@@ -4,7 +4,7 @@
 
 Every number the game's own rules use, and what it does. The game reads these very values: change one in `data/rules/`, build, and the game plays by it. The numbers a game's data holds (a weapon's dice, a power's cost, a feat's row) are the game install's own; `kjk rules` lists them as the game reads them, beside these.
 
-Edition `530a0339a5e97a88`.
+Edition `f41b54a1267b2765`.
 
 ## Contents
 
@@ -13068,6 +13068,12 @@ When more than one player is in a conversation, the reply a player takes is show
 When the host has turned on rolls for replies and more than one player is in a conversation, a player who answers a reply that does not advance the story locks it in instead of taking it at once. The players roll once every player in the conversation has locked in, or 30 seconds after the replies appear. If no player has locked in by then, the first player to lock in takes their reply.
 
 <sub>Source: ours. Code: `sim::script::dialogue::rolls`.</sub>
+
+<a id="dialogue-coop-lock-in-choices-ms"></a>**Lock-In Time Choices** = **15000 / 30000 / 60000** · `dialogue.coop.lock_in_choices_ms`
+
+In the lobby, the host can set the time for locking in replies to one of these, in milliseconds: 15000 / 30000 / 60000. Unless the host chooses another, the time is 30 seconds.
+
+<sub>Source: ours. Code: `ui::screens::lobby`.</sub>
 
 <a id="dialogue-coop-roll-die"></a>**Reply Roll** = **100** · `dialogue.coop.roll_die`
 

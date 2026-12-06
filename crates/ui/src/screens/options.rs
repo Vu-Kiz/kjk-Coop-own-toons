@@ -2100,6 +2100,10 @@ pub const SHOW_REPLIES: &str = "game.show_replies";
 /// `false`, true while unset.
 pub const ROLL_REPLIES: &str = "game.roll_replies";
 
+/// The key of the host's lock-in time for rolls (`game::lobby_host`), in
+/// milliseconds; the rulebook's `dialogue.coop.lock_in_ms` while unset.
+pub const LOCK_IN: &str = "game.lock_in_ms";
+
 /// The combat page's rows: the saber rules a session played here plays by,
 /// the three duel options, the hilts KOTOR's single- and double-bladed
 /// lightsabers are drawn with, whether characters use Movie Duels'

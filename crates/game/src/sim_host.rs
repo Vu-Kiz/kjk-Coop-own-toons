@@ -1072,6 +1072,8 @@ struct Authority {
     /// Whether players roll for replies (the host's lobby setting "Roll
     /// for replies"), kept as `show_replies` is.
     roll_replies: Option<bool>,
+    /// The time players have to lock in replies (ms), kept the same way.
+    lock_in_ms: Option<u64>,
     slowed: Slowed,
     view_clock: ViewClock,
 }
@@ -1518,6 +1520,10 @@ pub fn install(app: &mut World, setup: SimSetup) -> Result<(), String> {
         if let Some(on) = roll_replies {
             world.set_roll_replies(on);
         }
+        let lock_in_ms = live_settings.map(crate::settings::lock_in_ms);
+        if let Some(ms) = lock_in_ms {
+            world.set_lock_in(ms);
+        }
         let last = world.snapshot();
         let source = match recording {
             Some(recording) => Source::Replay {
@@ -1627,6 +1633,7 @@ pub fn install(app: &mut World, setup: SimSetup) -> Result<(), String> {
             mod_setting_defaults,
             last_mod_settings,
             roll_replies,
+            lock_in_ms,
             slowed: Slowed::default(),
             view_clock,
         });
@@ -3553,6 +3560,9 @@ fn advance(
                     }
                     if let Some(on) = authority.roll_replies.filter(|_| live) {
                         world.set_roll_replies(on);
+                    }
+                    if let Some(ms) = authority.lock_in_ms.filter(|_| live) {
+                        world.set_lock_in(ms);
                     }
                     if let Some((rules, targeted)) = authority.rules {
                         world.set_saber_rules(rules);

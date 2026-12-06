@@ -56,6 +56,7 @@ fn sample(own_slot: usize) -> ViewModel {
             collision: "limited".into(),
             show_replies: true,
             roll_replies: true,
+            lock_in_ms: rules::dialogue::coop::LOCK_IN_CHOICES_MS[0],
             cheats: "host".into(),
             hero: Some(LobbyHeroView {
                 name: b"Dax".to_vec(),
@@ -242,7 +243,10 @@ fn presses() -> Check {
             "host rolls",
             &host,
             "BTN_ROLLS",
-            lobby(LobbyIntent::RollReplies(false)),
+            // On with the first time, a press goes to the second.
+            lobby(LobbyIntent::RollReplies(Some(
+                rules::dialogue::coop::LOCK_IN_CHOICES_MS[1],
+            ))),
         ),
         (
             "host cheats",
