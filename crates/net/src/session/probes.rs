@@ -366,6 +366,7 @@ fn credentials(name: &str) -> Credentials {
         sync_capable: false,
         games: Vec::new(),
         name: name.to_string(),
+        install: 0,
         reconnect: None,
         client_mods: crate::wire::ClientModsSummary::default(),
     }

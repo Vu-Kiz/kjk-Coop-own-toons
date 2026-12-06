@@ -523,6 +523,8 @@ struct Connection {
     /// What takes this seat back after a timeout.
     token: u64,
     name: String,
+    /// The player's install ID (`Credentials::install`), 0 for none.
+    install: u64,
     /// Welcome sent; level and keyframe sent (`joined`).
     joined: bool,
     loaded: Option<u16>,
@@ -948,6 +950,13 @@ impl Server {
     /// The host's configured seat count.
     pub fn seats(&self) -> u8 {
         self.config.seats
+    }
+
+    /// The install ID of the player connected in `seat` (in the lobby, its
+    /// slot), if one is and their game sent one (`Credentials::install`).
+    pub fn install_id(&self, seat: Seat) -> Option<u64> {
+        let slot = self.connections.get(usize::from(seat.0))?.as_ref()?;
+        Some(slot.conn.install).filter(|id| *id != 0)
     }
 
     /// Why the host's credentials refuse `theirs`, if they do.
@@ -1412,6 +1421,7 @@ impl Server {
             seat,
             token,
             name: name.clone(),
+            install: credentials.install,
             joined: false,
             loaded: None,
             confirmed: Confirmed::default(),

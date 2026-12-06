@@ -828,6 +828,7 @@ fn net_client_handshake_and_prediction_with_runtime_rulebook() {
         sync_capable: false,
         games: Vec::new(),
         name: name.to_string(),
+        install: 0,
         reconnect: None,
         client_mods: net::handshake::ClientModsSummary::default(),
     };
@@ -1474,6 +1475,7 @@ fn vfs_profile_world_data_coop_fingerprint() {
             groups: world.groups.clone(),
         }],
         name: name.to_string(),
+        install: 0,
         reconnect: None,
         client_mods: net::handshake::ClientModsSummary::default(),
     };

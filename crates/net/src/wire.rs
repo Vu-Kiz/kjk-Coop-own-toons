@@ -73,7 +73,11 @@ pub const MAGIC: [u8; 4] = *b"KJKN";
 /// of `Credentials::build` (keeping `build` pure `KJK_GIT_SHA`), adds
 /// `Refusal::RulesEdition` (code 16) and `Refusal::SyncUnavailable` (code 17),
 /// and introduces lobby/idle-only `.kjkmod` co-op sync (`net::mod_sync`).
-pub const PROTOCOL_VERSION: u16 = 19;
+/// 20: the lobby says whether players roll for replies and how long they
+/// have to lock in (`Lobby::roll_replies`, `Lobby::lock_in_ms`), a seat may
+/// pass on a roll (`Pick::Pass`, dialog pick kind 4), and a client's
+/// credentials carry its install ID (`Credentials::install`).
+pub const PROTOCOL_VERSION: u16 = 20;
 /// The protocol generation in every session packet's kind byte (high
 /// nibble). Never 4: see the module docs.
 pub const GENERATION: u8 = 1;
@@ -739,6 +743,10 @@ pub struct Credentials {
     pub games: Vec<GameFingerprint>,
     /// The player's name.
     pub name: String,
+    /// The player's install ID: the random number their game made once and
+    /// keeps in its settings (the host id, `settings::host_id`), 0 for
+    /// none. A host knows a returning player's own character by it.
+    pub install: u64,
     /// The token of a seat to take back after a drop.
     pub reconnect: Option<u64>,
     /// Fixed-size count and digest of active client-only mods, checked by the
@@ -779,6 +787,7 @@ impl Credentials {
         put_u64(out, self.rules_edition);
         out.push(u8::from(self.sync_capable));
         put_text(out, &self.name);
+        put_u64(out, self.install);
         match self.reconnect {
             Some(token) => {
                 out.push(1);
@@ -835,6 +844,7 @@ impl Credentials {
             }
         };
         let name = input.text("name")?;
+        let install = input.u64("install ID")?;
         let reconnect = match input.u8("reconnect flag")? {
             0 => None,
             1 => Some(input.u64("reconnect token")?),
@@ -873,6 +883,7 @@ impl Credentials {
             sync_capable,
             games,
             name,
+            install,
             reconnect,
             client_mods: ClientModsSummary {
                 count: client_mod_count,

@@ -10146,6 +10146,7 @@ fn stance_sets_coop() {
             .into_iter()
             .collect(),
         name: "player".to_string(),
+        install: 0,
         reconnect: None,
         client_mods: net::handshake::ClientModsSummary::default(),
     };

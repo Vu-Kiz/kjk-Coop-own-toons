@@ -457,6 +457,7 @@ pub fn credentials_with_rules_and_client_mods(
         sync_capable: false,
         games,
         name: name.to_string(),
+        install: crate::settings::Settings::load().install_id(),
         reconnect: None,
         client_mods: ClientModsSummary::from_ids(client_mods),
     }

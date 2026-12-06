@@ -2077,6 +2077,14 @@ impl Settings {
         self.values.get(HOST_ID).map_or("", String::as_str)
     }
 
+    /// This install's ID as a number (`Credentials::install`): the host id
+    /// read as hexadecimal, 0 where it is missing or not a number. A host
+    /// knows a returning player's own character by it. The file keeps it
+    /// across updates, as it keeps the other settings.
+    pub fn install_id(&self) -> u64 {
+        u64::from_str_radix(self.host_id(), 16).unwrap_or(0)
+    }
+
     fn save(&self) {
         let Some(path) = &self.path else {
             return;
