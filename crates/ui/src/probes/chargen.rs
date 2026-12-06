@@ -732,6 +732,13 @@ pub(super) fn all() -> Vec<Check> {
     let mut stack = opened(&mut assets);
     let focused_class = text(&stack, &vm, "LBL_CLASS");
     let played = quick(&mut stack, &mut assets, &vm);
+    // A guest's own character for the co-op lobby goes back to the lobby,
+    // and character creation closes.
+    let mut for_lobby = Stack::new(crate::screens::open);
+    for_lobby.open("chargen:lobby", &vm);
+    for_lobby.step(&mut assets, &vm, &keys(&[]));
+    let sent = quick(&mut for_lobby, &mut assets, &vm);
+    let lobby_closed = !for_lobby.is_open();
 
     // The custom path's abilities: strength to 18, one back down.
     let mut stack = opened(&mut assets);
@@ -825,6 +832,16 @@ pub(super) fn all() -> Vec<Check> {
                             character: made(),
                             campaign: None,
                         })],
+                )
+            })
+            .and_then(|()| {
+                expect(
+                    &format!(
+                        "a guest's character goes back to the lobby: {sent:?}, closed {lobby_closed}"
+                    ),
+                    made().is_some_and(|made| {
+                        sent == vec![Intent::Lobby(crate::intent::LobbyIntent::Character(made))]
+                    }) && lobby_closed,
                 )
             })
             .and_then(|()| expect(&format!("30 points: {fresh:?}"), fresh == "30"))

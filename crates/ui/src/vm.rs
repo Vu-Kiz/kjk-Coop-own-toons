@@ -1247,6 +1247,13 @@ pub struct LobbyView {
     pub lock_in_ms: u64,
     /// Whether guests play their own characters ("Guests play").
     pub own_characters: bool,
+    /// This player is a guest who plays their own character, so the lobby
+    /// offers them character creation.
+    pub makes_own: bool,
+    /// The host took a character this player made.
+    pub made_own: bool,
+    /// The host did not take the last character this player made.
+    pub made_refused: bool,
     /// Who may use console commands that change the game, by its settings
     /// value (`screens::options::CHEAT_RULES`).
     pub cheats: String,

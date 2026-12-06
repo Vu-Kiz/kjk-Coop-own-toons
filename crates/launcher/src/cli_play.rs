@@ -496,6 +496,7 @@ pub(crate) fn run(
                 name,
             })
             .or(kit.then_some(persona::Made::Kit)),
+        guests_made: &[],
         profile,
         bake,
     };

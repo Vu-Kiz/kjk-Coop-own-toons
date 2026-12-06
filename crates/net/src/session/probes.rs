@@ -834,6 +834,7 @@ pub fn run(scenario: &mut dyn Scenario, setup: &Setup) -> Report {
                 | ServerEvent::LobbyChoose { .. }
                 | ServerEvent::LobbyReady { .. }
                 | ServerEvent::LobbyClientMods { .. }
+                | ServerEvent::LobbyCharacter { .. }
                 | ServerEvent::Moved { .. } => {}
             }
         }

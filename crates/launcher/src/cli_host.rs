@@ -261,6 +261,7 @@ pub(crate) fn run(
         },
         password: args.password.as_deref(),
         made: None,
+        guests_made: &[],
         steam: args.steam,
         // The log has it; stdout says only the end (`hashed … files`).
         status: &|_| {},

@@ -377,6 +377,7 @@ fn net_play_options<'a>(
         replay: None,
         seat: 0,
         made: None,
+        guests_made: &[],
         profile: None,
         bake: None,
     }
@@ -417,6 +418,9 @@ pub struct HostSpec<'a> {
     pub password: Option<&'a str>,
     /// The character the host plays as, when one was made.
     pub made: Option<&'a ui::intent::CharacterDesc>,
+    /// The characters guests made to play as their own, by seat (the co-op
+    /// lobby's, when guests play their own characters).
+    pub guests_made: &'a [(u8, ui::intent::CharacterDesc)],
     /// Steam friends join too (through Steam's relays, no port opened),
     /// where Steam is running.
     pub steam: bool,
@@ -511,6 +515,7 @@ pub fn host_session(
         xp,
         globals,
         made: spec.made.map(persona::Made::Desc),
+        guests_made: spec.guests_made,
         profile: spec.profile.clone(),
         bake: spec.bake.clone(),
         ..net_play_options(spec.stage, spec.arrive, spec.moves, spec.seats, spec.sheet)

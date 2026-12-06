@@ -202,6 +202,46 @@ pub fn start(
     Ok(notes)
 }
 
+/// Each guest's seat in `made` becomes the character the guest made: its
+/// sheet, career and persona (`SimWorld::create`). A seat with no body of
+/// its own, or a character the rules refuse, keeps what it had (the
+/// starting soldier), and the line for it says why. The host checked each
+/// character in the lobby already, so a refusal here means the world's
+/// data differs from the lobby's. What was done, a line each.
+pub fn guests(
+    world: &mut SimWorld,
+    resolver: &Resolver,
+    made: &[(u8, CharacterDesc)],
+) -> Result<Vec<String>, String> {
+    if made.is_empty() {
+        return Ok(Vec::new());
+    }
+    let portraits = Portraits::read(&crate::modules::ResolverSource(resolver))
+        .ok_or("portraits.2da: not read")?;
+    let mut notes = Vec::new();
+    for (seat, desc) in made {
+        let Some(creation) = creation(&portraits, Seat(*seat), desc) else {
+            notes.push(format!(
+                "seat {seat}: portrait {} is not a player's",
+                desc.portrait
+            ));
+            continue;
+        };
+        let made = match classes(world) {
+            Some(_) => world.create(&creation),
+            None => {
+                world.set_persona(creation.persona);
+                Ok(())
+            }
+        };
+        notes.push(match made {
+            Ok(()) => format!("seat {seat} made: {} (class {})", desc.name, desc.class),
+            Err(why) => format!("seat {seat}: {} not made: {why}", desc.name),
+        });
+    }
+    Ok(notes)
+}
+
 /// Seat 0's character of a loaded `world` made again as `made`, wearing
 /// `gear` (`SimWorld::remake`).
 pub fn remake(

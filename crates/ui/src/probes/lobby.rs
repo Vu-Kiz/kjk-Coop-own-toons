@@ -58,6 +58,9 @@ fn sample(own_slot: usize) -> ViewModel {
             roll_replies: true,
             lock_in_ms: rules::dialogue::coop::LOCK_IN_CHOICES_MS[0],
             own_characters: false,
+            makes_own: false,
+            made_own: false,
+            made_refused: false,
             cheats: "host".into(),
             hero: Some(LobbyHeroView {
                 name: b"Dax".to_vec(),
@@ -681,6 +684,60 @@ pub(super) fn all() -> Vec<Check> {
         built(),
         twelve_companions(),
         labels_in_columns(),
+        own_character(),
     ]);
     checks
+}
+
+/// A guest who plays their own character: the button where the host has
+/// Change Save reads Create Character, and Change Character once the host
+/// took one. A press opens character creation on the data of the host's
+/// game, for the lobby. A refused character is explained.
+fn own_character() -> Check {
+    let own = |made: bool, refused: bool| {
+        let mut vm = sample(2);
+        if let Some(lobby) = vm.lobby.as_mut() {
+            lobby.own_characters = true;
+            lobby.makes_own = true;
+            lobby.made_own = made;
+            lobby.made_refused = refused;
+        }
+        vm
+    };
+    let (fresh, made, refused) = (own(false, false), own(true, false), own(false, true));
+    let shown = [
+        words(&fresh, None, "BTN_ACCEPT"),
+        words(&made, None, "BTN_ACCEPT"),
+    ];
+    let hidden = state(&mut Lobby::default(), &fresh, None, "BTN_ACCEPT").hidden;
+    let opens = pressed(&fresh, "BTN_ACCEPT");
+    let wanted = vec![
+        Intent::Campaign(vfs::Game::Kotor1),
+        Intent::OpenFor("chargen", format!("lobby:{}", vfs::Game::Kotor1.key())),
+    ];
+    let told = [
+        words(&fresh, Some("BTN_ACCEPT"), "LBL_DESC"),
+        words(&refused, Some("BTN_ACCEPT"), "LBL_DESC"),
+    ];
+    let ok = shown
+        == [
+            crate::strings::LOBBY_CREATE_CHARACTER,
+            crate::strings::LOBBY_CHANGE_CHARACTER,
+        ]
+        && !hidden
+        && opens == wanted
+        && told
+            == [
+                crate::strings::LOBBY_CREATE_HELP,
+                crate::strings::LOBBY_CHARACTER_REFUSED,
+            ];
+    check(
+        "lobby_own_character",
+        match ok {
+            true => Ok("Create Character opens character creation for the lobby".into()),
+            false => Err(format!(
+                "shown {shown:?}, hidden {hidden}, pressed {opens:?}, told {told:?}"
+            )),
+        },
+    )
 }

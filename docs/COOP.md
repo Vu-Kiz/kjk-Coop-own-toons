@@ -161,6 +161,27 @@ instead of a welcome (`net::session::lobby`, messages 16 to 20).
   replies" on (the default), players lock in the replies that do not
   advance the story and roll for them (`DIALOGUE.md`, "Rolls for
   replies").
+- The host chooses what guests play on the **Guests play** row
+  (`game.own_characters`). "Companions" (the default) works as described
+  above. With "Their own characters", the host always plays the main
+  character, and each guest plays a character of their own beside it. The
+  companions follow the party under the game's control.
+- A guest who plays their own character presses **Create Character**,
+  which opens character creation on the data of the host's game. The
+  finished character goes to the host (the `Character` message). The host
+  checks it against its own copy of the game's rules (`MadeRules::check`
+  in `game::lobby_host`). Character creation must offer the class to the
+  character's sex. The name must have 1 to 18 letters. The portrait must
+  be a player portrait. The scores, skill ranks and feats must be what the
+  class's first level allows (`sim::creation::sheet`). The lobby then shows
+  the character's name, portrait and class in the guest's slot, and the
+  button reads **Change Character**. A refused character is explained in
+  the guest's description strip. A guest without a character plays the
+  starting soldier.
+- At Start, the world has one seat for each player in the lobby. Each
+  guest who plays their own character gets a body beside the main
+  character (`Save::seat_avatars` for a save), and that body becomes the
+  character the guest made (`persona::guests`, through `SimWorld::create`).
 - The host chooses who can use cheat console commands on the **Cheats**
   row (`game.cheats`: `off`, `host` [default], or `all`; see `CONSOLE.md`).
   The simulation enforces this rule on every cheat order. Under any rule,

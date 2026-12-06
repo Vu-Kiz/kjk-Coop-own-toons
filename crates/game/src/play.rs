@@ -107,6 +107,9 @@ pub struct Options<'a> {
     /// The character the first seat plays as, when one was made (a new
     /// world's only: a save's players are its own).
     pub made: Option<crate::persona::Made<'a>>,
+    /// The characters guests made to play as their own, by seat. A new
+    /// world and a save's world both make them (`persona::guests`).
+    pub guests_made: &'a [(u8, ui::intent::CharacterDesc)],
     /// Optional validated mod staging profile and runtime rulebook overlay.
     pub profile: Option<Arc<crate::profile::LoadedProfile>>,
     /// Optional `--bake <folder>` override for baked lightmaps.
@@ -930,7 +933,14 @@ pub fn load_for(
             if let (Err(why), Some(inexact)) = (&made, options.inexact) {
                 inexact(why);
             }
-            let (world, first) = made?;
+            let (mut world, first) = made?;
+            if let Ok(resolver) = &resolver {
+                notes.extend(crate::persona::guests(
+                    &mut world,
+                    resolver,
+                    options.guests_made,
+                )?);
+            }
             (world, Some(first))
         }
         (None, None, Some(story)) => {
@@ -1026,6 +1036,11 @@ pub fn load_for(
                     seats,
                     &options.bodies,
                     options.made,
+                )?);
+                notes.extend(crate::persona::guests(
+                    &mut world,
+                    resolver,
+                    options.guests_made,
                 )?);
             }
             crate::by_hand::party(&mut world, options.party, stage.installer.as_deref())?;

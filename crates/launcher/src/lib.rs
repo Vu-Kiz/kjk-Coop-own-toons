@@ -1073,6 +1073,7 @@ pub fn verify_profile_handlers(
             inexact: None,
             story: None,
             made: None,
+            guests_made: &[],
             profile: Some(std::sync::Arc::clone(profile)),
             bake: None,
         };

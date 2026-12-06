@@ -75,8 +75,12 @@ pub const MAGIC: [u8; 4] = *b"KJKN";
 /// and introduces lobby/idle-only `.kjkmod` co-op sync (`net::mod_sync`).
 /// 20: the lobby says whether players roll for replies and how long they
 /// have to lock in (`Lobby::roll_replies`, `Lobby::lock_in_ms`), a seat may
-/// pass on a roll (`Pick::Pass`, dialog pick kind 4), and a client's
-/// credentials carry its install ID (`Credentials::install`).
+/// pass on a roll (`Pick::Pass`, dialog pick kind 4), a client's
+/// credentials carry its install ID (`Credentials::install`), the lobby
+/// says whether guests play their own characters (`Lobby::own_characters`,
+/// playing code 3), each lobby slot carries the character its guest made
+/// (`Slot::made`), and a guest sends that character to the host
+/// (`Message::Character`, tag 26).
 pub const PROTOCOL_VERSION: u16 = 20;
 /// The protocol generation in every session packet's kind byte (high
 /// nibble). Never 4: see the module docs.

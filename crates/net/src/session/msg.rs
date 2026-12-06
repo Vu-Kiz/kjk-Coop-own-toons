@@ -43,6 +43,8 @@
 //!                all discrete mod notices for one seat on one tick)
 //!  25 ClientMods count varint, (mod_id text)*  (client to host: active
 //!                client-only mod IDs for lobby display)
+//!  26 Character  made              (client to host: the character the
+//!                player made to play as their own, `lobby`'s made)
 //! request   = game text, module text, arrival text, seats u8, players u8
 //! payload   = since varint, every u8, varint(len) codec frame,
 //!             seats varint, (seat u8, command)*    seats rising
@@ -107,6 +109,8 @@ const CLIENT_MODS: u8 = 25;
 pub const MAX_MOD_NOTICE_PAYLOAD: usize = 256;
 /// Maximum notices packed into one `Message::ModNotices` batch (one seat, one tick).
 pub const MAX_MOD_NOTICES_PER_BATCH: usize = 16;
+/// Tags 21 to 23 are reserved (above), and 24 and 25 are the mods'.
+const CHARACTER: u8 = 26;
 
 /// Bytes of a save copy in one `SaveCopy` message. A connection sends a
 /// part only when nothing else of its reliable channel is in flight, so a
@@ -331,6 +335,8 @@ pub enum Message<'a> {
     },
     /// Client-only mod display IDs sent reliably after join for the lobby.
     ClientMods(Vec<String>),
+    /// The character the player made to play as their own character.
+    Character(Box<::session::lobby::Made>),
 }
 
 impl Message<'_> {
@@ -467,6 +473,10 @@ impl Message<'_> {
                 for id in items {
                     put_text(out, id);
                 }
+            }
+            Message::Character(made) => {
+                out.push(CHARACTER);
+                super::lobby::put_made(out, made);
             }
         }
     }
@@ -631,6 +641,7 @@ impl Message<'_> {
                 }
                 Message::ClientMods(mods)
             }
+            CHARACTER => Message::Character(Box::new(super::lobby::read_made(&mut input)?)),
             got => {
                 return Err(WireError::Kind {
                     what: "message",
