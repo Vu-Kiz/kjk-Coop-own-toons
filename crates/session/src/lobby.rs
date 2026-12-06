@@ -106,6 +106,10 @@ pub struct Lobby {
     /// ("Roll for replies", on in a new lobby). Off, the first player to
     /// answer takes the reply.
     pub roll_replies: bool,
+    /// How long players have to lock in replies before they roll (ms, one
+    /// of `dialogue.coop.lock_in_choices_ms`; the rulebook's
+    /// `dialogue.coop.lock_in_ms` in a new lobby).
+    pub lock_in_ms: u64,
     /// Who may use the console's commands that change the game (the
     /// Cheats row, Host only in a new lobby).
     pub cheats: sim::cheats::Rule,
@@ -123,6 +127,7 @@ impl Lobby {
             collision,
             show_replies: true,
             roll_replies: true,
+            lock_in_ms: rules::dialogue::coop::LOCK_IN_MS,
             cheats: sim::cheats::Rule::Host,
             companions: Vec::new(),
             with_party: Vec::new(),

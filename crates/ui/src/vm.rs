@@ -1150,6 +1150,8 @@ pub struct LobbyView {
     /// Whether players lock in replies and roll for them ("Roll for
     /// replies").
     pub roll_replies: bool,
+    /// How long players have to lock in replies (ms).
+    pub lock_in_ms: u64,
     /// Who may use console commands that change the game, by its settings
     /// value (`screens::options::CHEAT_RULES`).
     pub cheats: String,

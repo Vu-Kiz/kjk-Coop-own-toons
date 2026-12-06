@@ -1051,6 +1051,14 @@ impl SimWorld {
         scripts.state.talk.no_rolls = !on;
     }
 
+    /// The time players have to lock in replies before they roll (ms, the
+    /// host's lobby setting; 0 for the rulebook's). A module change and a
+    /// save keep the choice.
+    pub fn set_lock_in(&mut self, ms: u64) {
+        let scripts = &mut self.world.resource_mut::<scripts::Scripts>();
+        scripts.state.talk.lock_in_ms = ms;
+    }
+
     /// Whether targeted blocks apply. They apply only under the Advanced
     /// rules when the session chose them, and never under Jedi Academy's.
     pub fn targeted(&self) -> bool {

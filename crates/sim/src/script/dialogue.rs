@@ -510,6 +510,10 @@ pub struct Talk {
     /// The host turned "Roll for replies" off: the first player to answer
     /// a reply takes it, in seat order (`Step::rolls_apply`).
     pub no_rolls: bool,
+    /// The time the host chose for locking in replies (ms,
+    /// `dialogue.coop.lock_in_choices_ms`); 0 for the rulebook's
+    /// `dialogue.coop.lock_in_ms`.
+    pub lock_in_ms: u64,
     /// The player of the conversation whose script runs now
     /// (`GetPCSpeaker`; not saved: within a step).
     pub(super) running: Option<ObjectId>,
@@ -1069,6 +1073,7 @@ impl Talk {
         }
         out.u8(u8::from(self.hide_replies));
         out.u8(u8::from(self.no_rolls));
+        out.u64(self.lock_in_ms);
     }
 
     pub(super) fn decode(input: &mut Reader) -> Result<Talk, DecodeError> {
@@ -1115,9 +1120,11 @@ impl Talk {
             }
             talk.hide_replies = input.u8()? != 0;
         }
-        // Older saves: rolls on, the lobby's default.
+        // Older saves: rolls on and the rulebook's lock-in time, the
+        // lobby's defaults.
         if input.since(crate::since::save::COOP_REPLY_ROLLS) {
             talk.no_rolls = input.u8()? != 0;
+            talk.lock_in_ms = input.u64()?;
         }
         Ok(talk)
     }

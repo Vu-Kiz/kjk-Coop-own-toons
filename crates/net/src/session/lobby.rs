@@ -4,7 +4,8 @@
 //! ```text
 //! lobby     = flags u8 (1: a save is chosen), [summary],
 //!             saber rules text, collision u8, show replies u8 (0 off, 1 on),
-//!             roll replies u8 (0 off, 1 on), cheats u8,
+//!             roll replies u8 (0 off, 1 on), lock-in time varint (ms),
+//!             cheats u8,
 //!             count u8, companion*, count u8, npc u8*,
 //!             slot*   (exactly SLOTS of them)
 //! summary   = save bytes, area bytes, game u8 (0 KOTOR, 1 KOTOR 2),
@@ -69,6 +70,7 @@ pub fn put_lobby(out: &mut Vec<u8>, lobby: &Lobby) {
     out.push(lobby.collision.code());
     out.push(u8::from(lobby.show_replies));
     out.push(u8::from(lobby.roll_replies));
+    put_varint(out, lobby.lock_in_ms);
     out.push(lobby.cheats.code());
     let companions = &lobby.companions[..lobby.companions.len().min(MAX_COMPANIONS)];
     out.push(companions.len() as u8);
@@ -128,6 +130,7 @@ pub fn read_lobby(input: &mut Reader<'_>) -> Result<Lobby, WireError> {
     let collision = Collision::from_code(input.u8("collision")?).ok_or(invalid("collision"))?;
     let show_replies = flag(input, "show replies")?;
     let roll_replies = flag(input, "roll replies")?;
+    let lock_in_ms = input.varint("lock-in time")?;
     let cheats = sim::cheats::Rule::from_code(input.u8("cheats")?).ok_or(invalid("cheats"))?;
     let count = input.count("companions", MAX_COMPANIONS)?;
     let companions = (0..count)
@@ -169,6 +172,7 @@ pub fn read_lobby(input: &mut Reader<'_>) -> Result<Lobby, WireError> {
         collision,
         show_replies,
         roll_replies,
+        lock_in_ms,
         cheats,
         companions,
         with_party,

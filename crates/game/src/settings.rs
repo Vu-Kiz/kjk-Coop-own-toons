@@ -1017,7 +1017,7 @@ const V0_24_0_EFFECTS: [(&str, &str); 5] = [
     ("display.rt_reflections", "true"),
 ];
 
-const DEFAULTS: [(&str, &str); 65] = [
+const DEFAULTS: [(&str, &str); 66] = [
     ("mouse.sensitivity", "0.50"),
     ("pad.sensitivity", "0.50"),
     ("pad.invert", "false"),
@@ -1084,6 +1084,7 @@ const DEFAULTS: [(&str, &str); 65] = [
     (ui::screens::options::JOIN_TALKS, "true"),
     (ui::screens::options::SHOW_REPLIES, "true"),
     (ui::screens::options::ROLL_REPLIES, "true"),
+    (ui::screens::options::LOCK_IN, ""),
     (HILT_SINGLE, ""),
     (HILT_DOUBLE, ""),
 ];
@@ -1145,6 +1146,17 @@ fn targeted_blocks_by(env: Option<&std::ffi::OsStr>) -> bool {
 /// The saber rules `kjk play --saber-rules` (or `kjk host`) holds for its
 /// run over the setting, unsaved, until the options change it.
 static HELD_RULES: std::sync::OnceLock<SaberRules> = std::sync::OnceLock::new();
+
+/// The host's lock-in time for rolls (`ui::screens::options::LOCK_IN`, ms):
+/// one of `dialogue.coop.lock_in_choices_ms`, else the rulebook's
+/// `dialogue.coop.lock_in_ms` (unset, or a time no longer offered).
+pub fn lock_in_ms(settings: &Settings) -> u64 {
+    settings
+        .value(ui::screens::options::LOCK_IN)
+        .and_then(|value| value.parse::<u64>().ok())
+        .filter(|ms| rules::dialogue::coop::LOCK_IN_CHOICES_MS.contains(ms))
+        .unwrap_or(rules::dialogue::coop::LOCK_IN_MS)
+}
 
 /// Holds `rules` for this run over the setting (`HELD_RULES`); before the
 /// settings are first read.
