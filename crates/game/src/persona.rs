@@ -147,7 +147,10 @@ pub fn guests(
     let mut notes = Vec::new();
     for (seat, desc) in made {
         let Some(creation) = creation(&portraits, Seat(*seat), desc) else {
-            notes.push(format!("seat {seat}: portrait {} is not a player's", desc.portrait));
+            notes.push(format!(
+                "seat {seat}: portrait {} is not a player's",
+                desc.portrait
+            ));
             continue;
         };
         let made = match classes(world) {

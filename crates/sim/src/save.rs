@@ -576,7 +576,7 @@ impl Save {
             }
             let [dx, dy] = crate::world::state::spawn_offset_m(seat.0, total);
             let sheet = crate::combat::Sheet::dev_soldier();
-            let mut body = first.clone();
+            let mut body = first;
             body.id = crate::SimId(snapshot.next_id);
             body.kind = crate::Kind::Avatar(seat);
             body.position = [

@@ -95,7 +95,11 @@ impl MadeRules {
             session::portraits::Portraits::read(&crate::modules::ResolverSource(resolver))
                 .ok_or("portraits.2da: not read")?;
         let class_names = (0..classes.classes.len())
-            .map(|row| assets.cell_text("classes", row, "name").unwrap_or(Vec::new()))
+            .map(|row| {
+                assets
+                    .cell_text("classes", row, "name")
+                    .unwrap_or(Vec::new())
+            })
             .collect();
         Ok(MadeRules {
             game,
@@ -572,7 +576,11 @@ impl LobbyHost {
     /// plays (`MadeRules::check`). The rules are read once per game.
     fn check_made(&mut self, made: &session::lobby::Made) -> Result<session::lobby::Made, String> {
         let game = self.chosen.game;
-        if self.made_rules.as_ref().is_none_or(|rules| rules.game != game) {
+        if self
+            .made_rules
+            .as_ref()
+            .is_none_or(|rules| rules.game != game)
+        {
             self.made_rules = Some(MadeRules::read(game)?);
         }
         let rules = self.made_rules.as_ref().ok_or("no rules read")?;

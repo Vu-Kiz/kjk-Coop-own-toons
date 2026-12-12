@@ -719,10 +719,18 @@ fn own_character() -> Check {
         words(&fresh, Some("BTN_ACCEPT"), "LBL_DESC"),
         words(&refused, Some("BTN_ACCEPT"), "LBL_DESC"),
     ];
-    let ok = shown == [crate::strings::LOBBY_CREATE_CHARACTER, crate::strings::LOBBY_CHANGE_CHARACTER]
+    let ok = shown
+        == [
+            crate::strings::LOBBY_CREATE_CHARACTER,
+            crate::strings::LOBBY_CHANGE_CHARACTER,
+        ]
         && !hidden
         && opens == wanted
-        && told == [crate::strings::LOBBY_CREATE_HELP, crate::strings::LOBBY_CHARACTER_REFUSED];
+        && told
+            == [
+                crate::strings::LOBBY_CREATE_HELP,
+                crate::strings::LOBBY_CHARACTER_REFUSED,
+            ];
     check(
         "lobby_own_character",
         match ok {
