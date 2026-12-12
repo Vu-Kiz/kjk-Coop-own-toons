@@ -515,6 +515,7 @@ fn duel_policy_refuses_client_mods_while_coop_accepts() {
             groups: vec![("override".into(), [7; 32])],
         }],
         name: "host".into(),
+        install: 0,
         reconnect: None,
         client_mods: ClientModsSummary::default(),
     };
@@ -593,6 +594,7 @@ fn connect_packet_fits_max_datagram_with_sixteen_long_client_mod_ids() {
             },
         ],
         name: "player-with-sixteen-client-mods".into(),
+        install: 0,
         reconnect: Some(0xDEAD_BEEF_CAFE_BABE),
         client_mods: ClientModsSummary::from_ids(&long_ids),
     };
@@ -647,6 +649,7 @@ fn server_duel_policy_refuses_guest_and_lobby_receives_client_mod_names_reliably
         sync_capable: false,
         games: Vec::new(),
         name: name.into(),
+        install: 0,
         reconnect: None,
         client_mods: ClientModsSummary::from_ids(mods),
     };
@@ -1220,6 +1223,7 @@ fn stacked_module_archives_refuse_join_on_lower_copy_diff_and_lips_checks_restyp
                 groups: w.groups,
             }],
             name: "peer".into(),
+            install: 0,
             reconnect: None,
             client_mods: ClientModsSummary::default(),
         };

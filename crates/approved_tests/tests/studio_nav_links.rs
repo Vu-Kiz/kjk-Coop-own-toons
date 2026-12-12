@@ -2824,6 +2824,7 @@ fn nav_links_coop_rollback_save_and_replay() {
             groups: wd.groups.clone(),
         }],
         name: name.to_string(),
+        install: 0,
         reconnect: None,
         client_mods: ClientModsSummary {
             count: visual_mods,

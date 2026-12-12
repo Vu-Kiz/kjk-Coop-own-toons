@@ -114,6 +114,10 @@ fn dummy_conversation(
         lock_head: Vec::new(),
         clip_from_ms: 0,
         chosen: None,
+        locks: BTreeMap::new(),
+        passed: std::collections::BTreeSet::new(),
+        lock_until_ms: 0,
+        rolls: None,
     }
 }
 

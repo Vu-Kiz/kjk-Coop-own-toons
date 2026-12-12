@@ -1685,6 +1685,7 @@ mod wasm_soak {
             sync_capable: false,
             games: Vec::new(),
             name: name.to_string(),
+            install: 0,
             reconnect: None,
             client_mods: net::wire::ClientModsSummary::default(),
         };

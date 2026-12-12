@@ -135,6 +135,7 @@ mod p0_1_tests {
             sync_capable: false,
             games: Vec::new(),
             name: name.into(),
+            install: 0,
             reconnect: None,
             client_mods: net::handshake::ClientModsSummary::default(),
         }
@@ -1176,6 +1177,7 @@ fn mod_notices_deliver_over_reliable_stream_under_sustained_load() {
         sync_capable: false,
         games: Vec::new(),
         name: name.into(),
+        install: 0,
         reconnect: None,
         client_mods: net::handshake::ClientModsSummary::default(),
     };

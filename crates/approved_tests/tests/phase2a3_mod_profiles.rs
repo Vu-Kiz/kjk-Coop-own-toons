@@ -634,6 +634,7 @@ fn wasm_mods_take_one_group() {
         rules_edition: 0,
         sync_capable: false,
         name: "n".repeat(32),
+        install: 0,
         reconnect: None,
         games: vec![
             fingerprint(world),

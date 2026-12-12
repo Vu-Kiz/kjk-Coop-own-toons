@@ -1556,6 +1556,7 @@ fn record_db_profile_coop_parity_and_module_isolation_end_to_end() {
             groups: world.groups.clone(),
         }],
         name: name.to_string(),
+        install: 0,
         reconnect: None,
         client_mods: net::handshake::ClientModsSummary::default(),
     };

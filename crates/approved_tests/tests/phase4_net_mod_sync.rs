@@ -55,6 +55,7 @@ fn base_creds(name: &str, build: &str, rules_edition: u64, sync_capable: bool) -
             groups: vec![("data".to_string(), [0x22; 32])],
         }],
         name: name.to_string(),
+        install: 0,
         reconnect: None,
         client_mods: ClientModsSummary::default(),
     }

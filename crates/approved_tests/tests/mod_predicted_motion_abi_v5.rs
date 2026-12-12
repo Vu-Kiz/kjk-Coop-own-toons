@@ -1109,6 +1109,7 @@ fn client_detects_predicted_mod_component_divergence_and_rolls_back() {
         sync_capable: false,
         games: Vec::new(),
         name: name.into(),
+        install: 0,
         reconnect: None,
         client_mods: net::handshake::ClientModsSummary::default(),
     };

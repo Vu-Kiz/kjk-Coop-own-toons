@@ -741,6 +741,7 @@ impl Pair {
             sync_capable: false,
             games: Vec::new(),
             name: name.into(),
+            install: 0,
             reconnect: None,
             client_mods: net::handshake::ClientModsSummary::default(),
         };

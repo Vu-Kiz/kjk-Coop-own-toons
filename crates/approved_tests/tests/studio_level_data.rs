@@ -1214,6 +1214,7 @@ assets = true
                     groups: w.groups,
                 }],
                 name: tag.into(),
+                install: 0,
                 reconnect: None,
                 client_mods: ClientModsSummary::default(),
             }
@@ -1309,6 +1310,7 @@ assets = true
                         groups: w.groups,
                     }],
                     name: peer.into(),
+                    install: 0,
                     reconnect: None,
                     client_mods: ClientModsSummary::default(),
                 }
