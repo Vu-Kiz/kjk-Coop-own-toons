@@ -2513,7 +2513,18 @@ pub struct Character {
 /// players by seat.
 pub struct View<'a> {
     pub things: &'a [Thing],
+    /// Every seat's own character, by seat: those benched too. The game's
+    /// systems treat each as a player's character (its items, its
+    /// equipment, its levels, its standing).
     pub party: &'a [ObjectId],
+    /// The seats' own characters the story's scripts see as its main
+    /// characters (`main_characters`). In a KOTOR or KOTOR 2 area that is
+    /// the first seat's alone. A guest who plays their own character there
+    /// is the hero's crew (`docs/COOP.md`): `GetFirstPC`,
+    /// `GetPartyMemberByIndex`, `GetPartyMemberCount`, `GetIsPC` and the
+    /// like never name it. Everywhere else (the arena, the duel floor, the
+    /// proving ground) every seat's own character is a main character.
+    pub story: &'a [ObjectId],
     /// Each seat's body, the one it acts through (`world::acting_body`:
     /// its avatar, the companion it drives, or for the first seat the
     /// companion leading), in seat order; a watching seat has none.
@@ -2684,11 +2695,14 @@ impl View<'_> {
         self.object(self.thing(id)?.index?)
     }
 
-    /// Whether `id` is a companion a guest drives: a seat's but the first
-    /// one's, and not that seat's own character.
+    /// Whether `id` is a body a guest plays that the story does not see as
+    /// a main character: a companion the guest drives, or in a KOTOR area
+    /// the guest's own character, the hero's crew (`story`). Such a body
+    /// coming into a trigger sets it off as a player's would (`Event::guest`).
     pub fn guest_companion(&self, table: &party::Party, id: ObjectId) -> bool {
         let driver = self.thing(id).and_then(|thing| thing.character?.driver);
-        driver.is_some_and(|seat| seat != crate::world::LEADER_SEAT)
+        let crew = self.party.contains(&id) && !self.story.contains(&id);
+        (crew || driver.is_some_and(|seat| seat != crate::world::LEADER_SEAT))
             && !self.is_main_character(table, id)
     }
 

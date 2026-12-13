@@ -664,7 +664,8 @@ pub(super) fn surrender(
     else {
         return;
     };
-    if view.main_characters(&state.party).contains(&caller) {
+    // A guest's own character is a player's too (`View::party`).
+    if view.main_characters(&state.party).contains(&caller) || view.party.contains(&caller) {
         return;
     }
     out.changes.push(Change::Faction {
@@ -2374,7 +2375,9 @@ impl Engine<'_> {
             // the companion it drives (`Event::leads`).
             GetPartyLeader => maybe(self.party().first().copied()),
             GetIsPartyLeader => truth(self.party().first() == Some(&object(args, 0))),
-            GetIsPlayerMadeCharacter => truth(view.party.contains(&object(args, 0))),
+            // A guest's own character is the hero's crew to the story
+            // (`View::story`).
+            GetIsPlayerMadeCharacter => truth(view.story.contains(&object(args, 0))),
             // A seat's commands act at once and are never queued (C14): no
             // one has a user's actions waiting.
             GetUserActionsPending => Value::Int(0),
@@ -7483,7 +7486,7 @@ impl Engine<'_> {
             GetPartyMemberCount => {
                 let switched = party.switched.filter(|npc| party.has(*npc));
                 let members = party.members.len() - usize::from(switched.is_some());
-                Value::Int((self.view.party.len() + members) as i32)
+                Value::Int((self.view.story.len() + members) as i32)
             }
             SetPartyLeader => {
                 party.leader = npc.filter(|npc| party.has(*npc));

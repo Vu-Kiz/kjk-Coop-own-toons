@@ -1050,6 +1050,14 @@ pub(super) fn scripts(
     // companion a guest drives is still the companion to the scripts
     // (I30 P2), never a second main character.
     own.sort();
+    // In a KOTOR or KOTOR 2 area the story sees the first seat's character
+    // alone, and a guest's own character is the hero's crew
+    // (`View::story`).
+    let story_area = matches!(module.game.as_str(), "k1" | "tsl");
+    let story: Vec<ObjectId> = (own.iter())
+        .filter(|(seat, _)| !story_area || *seat == super::LEADER_SEAT)
+        .map(|(_, id)| *id)
+        .collect();
     let party: Vec<ObjectId> = own.into_iter().map(|(_, id)| id).collect();
     // Few steps' scripts ask about the doors, and no door changes during
     // the step. Each list of the doors' states is put together when it is
@@ -1185,6 +1193,7 @@ pub(super) fn scripts(
     let view = View {
         things: &list,
         party: &party,
+        story: &story,
         seats: &seat_bodies,
         module,
         instances: &area.instances,

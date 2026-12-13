@@ -215,6 +215,7 @@ fn run_cast_global(
     let view = View {
         things,
         party: &[],
+        story: &[],
         seats: &[],
         module,
         instances: &instances,

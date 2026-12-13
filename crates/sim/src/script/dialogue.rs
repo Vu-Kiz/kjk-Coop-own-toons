@@ -1428,12 +1428,13 @@ impl View<'_> {
         }
     }
 
-    /// The main characters, by seat: the seats' own characters (`party`).
-    /// While the first seat is switched to a creature (`Party::switched`,
+    /// The main characters, by seat: the seats' own characters the story
+    /// sees (`story`: in a KOTOR area the first seat's alone). While the
+    /// first seat is switched to a creature (`Party::switched`,
     /// `world::switch`), that creature is the first seat's main character,
     /// from the moment a script switches it.
     pub(crate) fn main_characters(&self, table: &Party) -> Vec<ObjectId> {
-        let mut mains = self.party.to_vec();
+        let mut mains = self.story.to_vec();
         if let Some(body) = table.switched_body().map(ObjectId) {
             match mains.first_mut() {
                 Some(first) => *first = body,

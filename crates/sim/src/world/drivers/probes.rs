@@ -91,6 +91,7 @@ pub fn probes() -> Vec<(&'static str, Result<String, String>)> {
     checks.push(("area_entered_by_the_party", entered_by_the_party()));
     checks.push(("guest_leads_its_acts", guest_leads()));
     checks.push(("guest_comings_are_a_pcs", guest_comings()));
+    checks.push(("crew_unseen_by_story", crew_unseen_by_story()));
     checks.push(("guest_companion_pushes_in_scenes", guest_pushes()));
     checks.push((
         "guest_private_scene_walks_and_resumes",
@@ -2148,6 +2149,47 @@ fn assigned(ran: &Ran) -> Vec<(&'static str, Result<String, String>)> {
             ),
         ),
     ]
+}
+
+/// The party check (`PARTY`) with two seats that each play their own
+/// character and the two companions, in an area of `game`: the message
+/// boxes seat 0 is shown, `GetIsPC(GetPartyMemberByIndex(1))`,
+/// `GetPartyMemberCount()` and `GetIsObjectValid(GetNextPC())`.
+fn crew_party_check(game: &str) -> Result<Vec<i32>, String> {
+    let (level, numbers) = ground()?;
+    let mut data = (**level.module().ok_or("the ground has no module")?).clone();
+    data.game = game.into();
+    let (mut world, ..) = party_on((level.with_module(data), numbers), Guests::Avatars, 2)?;
+    run(&mut world, &[(0, 0), (1, 0)]);
+    scripts_of(&mut world)
+        .state
+        .pending
+        .push(Pending::new(PARTY, MODULE));
+    let mut boxes = Vec::new();
+    for _ in 0..3 {
+        run(&mut world, &[(0, 0), (1, 0)]);
+        let shown = world.take_notices().into_iter();
+        boxes.extend(shown.filter_map(|(seat, notice)| match notice {
+            Notice::Show(Screen::MessageBox { strref }) if seat == Seat(0) => Some(strref),
+            _ => None,
+        }));
+    }
+    Ok(boxes)
+}
+
+/// A guest who plays their own character in a KOTOR area is the hero's
+/// crew (`script::View::story`): the scripts see the host's character and
+/// the two companions, as with one player. On the proving ground both
+/// seats' characters are main characters, as on the arena's floors.
+fn crew_unseen_by_story() -> Result<String, String> {
+    let story = crew_party_check("k1")?;
+    let ground = crew_party_check("kjk")?;
+    check(
+        story == [0, 3, 1] && ground == [1, 4, 1],
+        format!(
+            "GetIsPC(member 1), GetPartyMemberCount, GetNextPC valid: in a KOTOR area {story:?}, on the proving ground {ground:?}"
+        ),
+    )
 }
 
 /// `Guests::Avatars` as before: seat 1 plays its own player, and no

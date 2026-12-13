@@ -101,11 +101,15 @@ pub fn holder(view: &View, table: &super::party::Party, target: ObjectId) -> u32
         return PARTY;
     }
     let waiting = table.switched_body().is_some() && view.party.first() == Some(&target);
+    // A guest's own character, the hero's crew in a KOTOR area
+    // (`View::story`), carries the party's inventory too.
+    let crew = view.party.first() != Some(&target) && view.party.contains(&target);
     let party = !waiting
-        && view
-            .thing(target)
-            .and_then(|thing| thing.character)
-            .is_some_and(|character| character.party);
+        && (crew
+            || view
+                .thing(target)
+                .and_then(|thing| thing.character)
+                .is_some_and(|character| character.party));
     if party { PARTY } else { target.0 }
 }
 
@@ -215,7 +219,8 @@ pub(crate) fn wearer(
         feats: sheet.map_or_else(Default::default, |sheet| sheet.feats),
         gender: character.map_or(0, |character| character.gender),
         abilities: sheet.map_or([10; 6], |sheet| sheet.abilities),
-        is_pc: view.main_characters(&state.party).contains(&who),
+        // A guest's own character wears what a player's may (`View::party`).
+        is_pc: view.main_characters(&state.party).contains(&who) || view.party.contains(&who),
         tag: thing
             .and_then(|thing| thing.facts.as_ref())
             .map_or_else(String::new, |facts| facts.tag.clone()),
